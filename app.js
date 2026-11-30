@@ -11,6 +11,10 @@
   const rnd = (seed) => { let s = seed >>> 0 || 1; return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }; };
   const hash = (str) => { let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
   const FULL = /^\d{4}-\d{2}-\d{2}$/;
+  const MEMT = (t) => t === '연대체 가입' || t === '아카이브 기증';  // 횟수에 넣지 않는 명단 기록
+  // 출처 표시: 원문 발췌(quote)가 있으면 인용, 없으면 조사자 근거 요약(note)
+  const srcText = (s) => (s.quote ? `<q>${esc(s.quote)}</q>` : s.note ? `<div class="snote"><span>근거 요약</span> ${esc(s.note)}</div>` : '');
+  const memLabel = (r) => (r.type === '아카이브 기증' ? '123 아카이브 기증 단체 명단' : `${r.coalition} 참가단체 명단`);
 
   let D, ISSUE = {}, EV = {}, UND = {}, MEM = {}, YEARCOUNT = {}, LAST = {};
   const st = { sec: 'a', view: 'year', group: 'root', issue: {}, year: {}, org: null };
@@ -24,7 +28,7 @@
     // 횟수 기준: 입장 '부합' 기록, 같은 단체·같은 사건·같은 날 = 1회
     D.records.filter((r) => r.stance === '부합').forEach((r) => {
       const k = r.org + '\u0000' + r.issue;
-      if (r.type === '연대체 가입') { (MEM[k] ||= []).push(r); return; }
+      if (MEMT(r.type)) { (MEM[k] ||= []).push(r); return; }
       if (r.date && FULL.test(r.date)) {
         (EV[k] ||= {});
         (EV[k][r.date] ||= []).push(r);
@@ -223,10 +227,10 @@
     (p && p.history || []).forEach((h) => items.push({ k: 'h', d: String(h.date || ''), h }));
     const by = {};
     D.records.filter((r) => r.org === o && r.stance === '부합').forEach((r) => {
-      const key = r.type === '연대체 가입' ? 'm' + r.id : r.issue + '|' + (r.date && FULL.test(r.date) ? r.date : 'x' + r.source);
+      const key = MEMT(r.type) ? 'm' + r.id : r.issue + '|' + (r.date && FULL.test(r.date) ? r.date : 'x' + r.source);
       (by[key] ||= []).push(r);
     });
-    Object.values(by).forEach((rs) => items.push({ k: rs[0].type === '연대체 가입' ? 'm' : 'a', d: rs[0].date || '', rs }));
+    Object.values(by).forEach((rs) => items.push({ k: MEMT(rs[0].type) ? 'm' : 'a', d: rs[0].date || '', rs }));
     const sk = (d) => (/^\d{4}/.test(d) ? (d + '-00-00').slice(0, 10) : '');
     items.sort((a, b) => { const x = sk(a.d), y = sk(b.d); if (!x || !y) return (x ? -1 : 1) * (x === y ? 0 : 1); return TL.o === 'desc' ? y.localeCompare(x) : x.localeCompare(y); });
     return items;
@@ -266,8 +270,8 @@
       if (x.k === 'h') return `<li class="t-h"><span class="mk" aria-hidden="true"></span><div class="td">${esc(fmtDate(x.d))} · 조직 연혁</div><div>${esc(x.h.event)}</div>${x.h.source_url ? `<div class="ts">${ext(x.h.source_url)}</div>` : ''}</li>`;
       const r0 = x.rs[0], iss = ISSUE[r0.issue], s = D.sources[r0.source];
       const badge = `<button type="button" class="ib" data-iss="${r0.issue}" title="이 사건으로 이동">${esc(iss.short)}</button>`;
-      if (x.k === 'm') return `<li class="t-a m"><span class="mk" aria-hidden="true"></span><div class="td">${x.d ? esc(fmtDate(x.d)) + ' 기준' : '기준일 미확인'} · 연대체 가입</div><div>${badge} <span class="muted">${esc(r0.coalition)} 참가단체 명단</span></div><div class="ts">${ext(s.url, esc(s.outlet) + ' · ' + esc(s.title))}</div></li>`;
-      const srcs = [...new Set(x.rs.map((r) => r.source))].map((k) => { const t = D.sources[k]; return `<q>${esc(t.quote)}</q><div class="ts">${ext(t.url, esc(t.outlet) + ' · ' + esc(t.title))}</div>`; }).join('');
+      if (x.k === 'm') return `<li class="t-a m"><span class="mk" aria-hidden="true"></span><div class="td">${x.d ? esc(fmtDate(x.d)) + ' 기준' : '기준일 미확인'} · ${esc(r0.type)}</div><div>${badge} <span class="muted">${esc(memLabel(r0))}</span></div><div class="ts">${ext(s.url, esc(s.outlet) + ' · ' + esc(s.title))}</div></li>`;
+      const srcs = [...new Set(x.rs.map((r) => r.source))].map((k) => { const t = D.sources[k]; return `${srcText(t)}<div class="ts">${ext(t.url, esc(t.outlet) + ' · ' + esc(t.title))}</div>`; }).join('');
       return `<li class="t-a"><span class="mk" aria-hidden="true"></span><div class="td">${x.d && FULL.test(x.d) ? esc(fmtDate(x.d)) : '날짜 미확인'} · ${esc([...new Set(x.rs.map((r) => r.type))].join('/'))}</div><div>${badge}</div>${srcs}</li>`;
     }).join('')}</ol>` : '<div class="muted" style="font-size:14px;padding:8px 0">표시할 기록이 없습니다.</div>';
     return h;
@@ -502,7 +506,7 @@
       ? '원의 면적 = 그 단체 본체의 직접 활동 횟수(같은 날은 1회) · 속이 빈 점선 원 = 본체 기록은 없고 산하·가맹 조직 기록만 있음 · +숫자 = 이 사건 관련 하위·가맹 조직 수(흐린 배지는 전체 등록 수) · 하위 조직이 있는 원을 누르면 관계도가 열립니다'
       : '원의 면적 = 이 사건 관련 직접 활동 횟수(같은 날은 1회) · 점선 원 = 날짜 미확인 기록만 있음 · 작은 원은 이름이 숨겨져 있으니 눌러서 확인하세요';
     $('members-box').hidden = !mems.length;
-    $('members-title').textContent = `연대체 참가단체 명단에만 있는 단체 ${mems.length}곳 보기`;
+    $('members-title').textContent = `연대체 참가단체·기증 명단에만 있는 단체 ${mems.length}곳 보기`;
     $('members').innerHTML = mems.map((o) => `<button type="button" class="mchip" data-o="${esc(o)}" aria-pressed="${o === st.org}">${esc(o)}</button>`).join('');
     $('members').querySelectorAll('.mchip').forEach((b) => b.addEventListener('click', () => pick(b.dataset.o, issue)));
     // 본체 기록 없이 산하·가맹 기록만 있는 최상위 조직은 최소 점선 원으로 항상 보이게 (최대 12곳)
@@ -731,11 +735,12 @@
         const r0 = rs[0], badge = `<button type="button" class="ib" data-iss="${i.key}" title="이 사건 화면으로 이동">${esc(i.short)}</button>`;
         if (mem) {
           const s = D.sources[r0.source];
-          return `<div class="ev"><div class="d">${d ? esc(d) + ' 기준' : '기준일 미확인'}</div><div>${badge} <span class="muted">· 연대체 가입 · ${esc(r0.coalition)} 참가단체 명단</span><div class="src"><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.outlet)} · ${esc(s.title)}</a></div></div></div>`;
+          return `<div class="ev"><div class="d">${d ? esc(d) + ' 기준' : '기준일 미확인'}</div><div>${badge} <span class="muted">· ${esc(r0.type)} · ${esc(memLabel(r0))}</span><div class="src"><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.outlet)} · ${esc(s.title)}</a></div></div></div>`;
         }
         const meta = [r0.location, [...new Set(rs.map((r) => r.type))].join('/'), [...new Set(rs.map((r) => r.role))].join('/')].filter(Boolean).map(esc).join(' · ');
-        const srcs = [...new Set(rs.map((r) => r.source))].map((sk) => { const s = D.sources[sk]; return `<div class="src"><q>${esc(s.quote)}</q><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.outlet)} · ${esc(s.title)}</a></div>`; }).join('');
-        return `<div class="ev"><div class="d">${d ? esc(d) : '날짜 미확인'}</div><div>${badge} <span class="muted">· ${meta}</span>${srcs}</div></div>`;
+        const srcs = [...new Set(rs.map((r) => r.source))].map((sk) => { const s = D.sources[sk]; return `<div class="src">${srcText(s)}<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.outlet)} · ${esc(s.title)}</a></div>`; }).join('');
+        const dl = d ? esc(d) : (rs.find((r) => r.date) ? `${esc(rs.find((r) => r.date).date)}<br><small class="muted">일자 미확정</small>` : '날짜 미확인');
+        return `<div class="ev"><div class="d">${dl}</div><div>${badge} <span class="muted">· ${meta}</span>${srcs}</div></div>`;
       }).join('') + '</div>' : '<div class="muted" style="padding:10px 0">확인된 기록 없음</div>';
     }
     R.innerHTML = h;
