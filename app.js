@@ -66,6 +66,8 @@
     if (chain.length) $('tree-open').addEventListener('click', () => openRel(rootOf(org), org, curIssue()));
   }
 
+  const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let LASTFIELD = '';
   const issuesOf = (sec) => D.issues.filter((i) => i.section === sec);
   const nEv = (org, ik) => Object.keys(EV[org + '\u0000' + ik] || {}).length;
   const nUnd = (org, ik) => new Set((UND[org + '\u0000' + ik] || []).map((r) => r.source)).size;
@@ -308,7 +310,13 @@
       const top = flat.map((o) => ({ name: o, n: nEv(o, issue.key) })).sort((a, b) => b.n - a.n || score(b.name) - score(a.name))[0];
       st.org = top ? top.name : st.org;
     }
-    $('field').innerHTML = placed.map((p) => {
+    // 사건(또는 섹션·보기 방식)이 바뀔 때만 등장 효과: 큰 원부터 차례로, 빛났다가 원래 원과 글자가 보임
+    const fkey = st.sec + '|' + issue.key + '|' + st.group;
+    const anim = fkey !== LASTFIELD && !REDUCED; LASTFIELD = fkey;
+    const order = placed.map((p, i) => i).sort((a, b) => placed[b].r - placed[a].r);
+    const rank = {}; order.forEach((i, k) => { rank[i] = k; });
+    const step = Math.min(45, 1100 / Math.max(1, placed.length));
+    $('field').innerHTML = placed.map((p, idx) => {
       const W = 1000, d = p.r * 2;
       const fs = (Math.max(1.05, Math.min(1.7, p.r / 38)) * (mobile() ? 1.9 : 1)).toFixed(2);
       const subTxt = [p.d ? `산하 ${p.d}` : '', p.a ? `가맹 ${p.a}` : ''].filter(Boolean).join(' · ');
@@ -316,7 +324,7 @@
       const title = `${p.name} · ${p.n ? '본체 ' + p.n + '회' : '본체 직접 기록 없음'}${p.u ? ' · 날짜 미확인 ' + p.u + '건' : ''}${subTxt ? ' · ' + subTxt : ''}${p.kids ? ` · 이 사건 관련 하위·가맹 ${p.rel}곳 / 전체 등록 ${subtree(p.name).length}곳 · 누르면 관계도` : ''}`;
       const cls = 'bub' + (p.sub ? (grouped && (p.d || p.a) ? ' subonly' : ' undated') : '');
       const on = grouped ? rootOf(st.org || '') === p.name : p.name === st.org;
-      return `<button type="button" class="${cls}" data-o="${esc(p.name)}" aria-pressed="${on}" title="${esc(title)}" aria-label="${esc(title)}" style="left:${((p.x - p.r) / W * 100).toFixed(2)}%;top:${((p.y - p.r) / H * 100).toFixed(2)}%;width:${(d / W * 100).toFixed(2)}%;height:${(d / H * 100).toFixed(2)}%;font-size:${fs}cqw">${esc(label)}${grouped && p.kids ? (p.rel ? `<span class="kid" aria-hidden="true">+${p.rel}</span>` : `<span class="kid all" aria-hidden="true">+${subtree(p.name).length}</span>`) : ''}${grouped && p.sub && subTxt && !label ? `<span class="sublab" aria-hidden="true">${esc(p.name.length > 11 ? p.name.slice(0, 10) + '…' : p.name)}<br>${esc(subTxt)}</span>` : ''}</button>`;
+      return `<button type="button" class="${cls}${anim ? ' enter' : ''}" data-o="${esc(p.name)}" aria-pressed="${on}" title="${esc(title)}" aria-label="${esc(title)}" style="${anim ? `--d:${Math.round(rank[idx] * step)}ms;` : ''}left:${((p.x - p.r) / W * 100).toFixed(2)}%;top:${((p.y - p.r) / H * 100).toFixed(2)}%;width:${(d / W * 100).toFixed(2)}%;height:${(d / H * 100).toFixed(2)}%;font-size:${fs}cqw">${esc(label)}${grouped && p.kids ? (p.rel ? `<span class="kid" aria-hidden="true">+${p.rel}</span>` : `<span class="kid all" aria-hidden="true">+${subtree(p.name).length}</span>`) : ''}${grouped && p.sub && subTxt && !label ? `<span class="sublab" aria-hidden="true">${esc(p.name.length > 11 ? p.name.slice(0, 10) + '…' : p.name)}<br>${esc(subTxt)}</span>` : ''}</button>`;
     }).join('');
     $('field').querySelectorAll('.bub').forEach((b) => b.addEventListener('click', () => pick(b.dataset.o, issue, window.innerWidth < 900)));
   }
@@ -333,7 +341,7 @@
   // ── 관계도 팝업 ────────────────────────────────────
   const M = { root: null, sel: null, tab: 'issue', compact: null, issue: null, ret: null };
   function openRel(root, focus, issue) {
-    M.root = root; M.sel = focus || root; M.tab = 'issue'; M.issue = issue; M.compact = null;
+    M.root = root; M.sel = focus || root; M.tab = 'issue'; M.issue = issue; M.compact = null; M.anim = !REDUCED;
     M.ret = document.activeElement;
     $('rel').hidden = false; document.body.style.overflow = 'hidden';
     requestAnimationFrame(() => $('rel').classList.add('show'));
@@ -366,7 +374,7 @@
     $('rel-switch').textContent = M.compact ? '관계도로 보기' : '목록으로 보기';
     $('rel-legend').hidden = M.tab !== 'issue' || M.compact;
     const L = $('rel-left');
-    if (M.tab === 'issue') L.innerHTML = M.compact ? listTree(root, keep, ik) : svgTree(root, keep, ik);
+    if (M.tab === 'issue') { L.innerHTML = M.compact ? listTree(root, keep, ik) : svgTree(root, keep, ik, M.anim && !M.compact); if (!M.compact) M.anim = false; }
     else L.innerHTML = fullTree(root, ik);
     L.querySelectorAll('[data-n]').forEach((g) => {
       const f = () => { M.sel = g.dataset.n; if (SECOF[M.sel] && inSection(M.sel)) { st.org = M.sel; render(); } drawRel(); if (window.innerWidth <= 768) $('rel-right').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
@@ -379,7 +387,7 @@
   }
   const _cv = document.createElement('canvas').getContext('2d');
   const textW = (t, px) => { _cv.font = `${px || 13}px Inter, 'Noto Sans KR', sans-serif`; return Math.ceil(_cv.measureText(t).width); };
-  function svgTree(root, keep, ik) {
+  function svgTree(root, keep, ik, anim) {
     // 모든 이름은 점 오른쪽에 두고, 하위 줄기는 이름이 끝난 뒤에서 시작 → 이름과 선·형제 이름이 겹치지 않음
     const RH = 30, PADX = 20, PADY = 22, GAP = 56;
     const kids = (o) => (KIDS[o] || []).filter((c) => keep.has(c));
@@ -398,18 +406,30 @@
     place(root);
     let W = 0; Object.keys(pos).forEach((o) => { W = Math.max(W, pos[o].x + rad(o) + 7 + textW(lab(o)) + PADX); });
     const H = PADY * 2 + Math.max(0, leaf - 1) * RH;
-    let s = `<svg class="rtree" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(root)} 관계도">`;
-    Object.keys(pos).forEach((o) => {
-      if (o === root) return;
+    // 등장 순서: 위 단계부터, 같은 단계는 위에서 아래로. 선이 상위에서 출발해 하위에 닿으면 이름이 나타남
+    const seq = Object.keys(pos).filter((o) => o !== root).sort((a, b) => depth[a] - depth[b] || pos[a].y - pos[b].y);
+    const step = Math.max(12, Math.min(70, 1500 / Math.max(1, seq.length))), DUR = 380;
+    const at = {}; seq.forEach((o, k) => { at[o] = k * step; });
+    let s = `<svg class="rtree${anim ? ' anim' : ''}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(root)} 관계도">`;
+    let defs = '';
+    seq.forEach((o, k) => {
       const P = PAR[o], p = pos[P], c = pos[o];
-      const sx = p.x + rad(P) + 7 + textW(lab(P)) + 8, ex = c.x - rad(o) - 2, mx = (sx + ex) / 2;
-      s += `<path d="M${p.x + rad(P) + 7 + textW(lab(P)) + 2} ${p.y} H${sx} C${mx} ${p.y} ${mx} ${c.y} ${ex} ${c.y}" class="edge${REL[o] && REL[o].t === 'a' ? ' aff' : ''}"/>`;
+      const x0 = p.x + rad(P) + 7 + textW(lab(P)) + 2, sx = x0 + 6, ex = c.x - rad(o) - 2, mx = (sx + ex) / 2;
+      const d = `M${x0} ${p.y} H${sx} C${mx} ${p.y} ${mx} ${c.y} ${ex} ${c.y}`;
+      let clip = '';
+      if (anim) {  // 선을 따라 그려지도록 마스크 (점선 가맹 관계도 그대로 유지)
+        defs += `<mask id="ce${k}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><path d="${d}" fill="none" stroke="#fff" stroke-width="4" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1"><animate attributeName="stroke-dashoffset" from="1" to="0" begin="${(at[o] / 1000).toFixed(3)}s" dur="${DUR / 1000}s" fill="freeze" calcMode="spline" keySplines="0.3 0 0.2 1" keyTimes="0;1"/></path></mask>`;
+        clip = ` mask="url(#ce${k})"`;
+      }
+      s += `<path d="${d}" class="edge${REL[o] && REL[o].t === 'a' ? ' aff' : ''}"${clip}/>`;
     });
+    if (defs) s += `<defs>${defs}</defs>`;
     Object.keys(pos).forEach((o) => {
       const { x, y } = pos[o], r = rad(o), n = nEv(o, ik);
       const kind = n ? 'n' : nUnd(o, ik) ? 'u' : isMem(o, ik) ? 'm' : 'z';
       const tip = `${o} · ${n ? n + '회' : kind === 'u' ? '날짜 미확인 기록' : kind === 'm' ? '연대체 명단 가입만' : '이 사건 직접 기록 없음'}`;
-      s += `<g class="node k-${kind}${o === M.sel ? ' sel' : ''}" data-n="${esc(o)}" tabindex="0" role="button" aria-label="${esc(tip)}"><title>${esc(tip)}</title>` +
+      const delay = anim && o !== root ? ` style="animation-delay:${at[o] + DUR - 60}ms"` : '';
+      s += `<g class="node k-${kind}${o === M.sel ? ' sel' : ''}${delay ? ' seq' : ''}"${delay} data-n="${esc(o)}" tabindex="0" role="button" aria-label="${esc(tip)}"><title>${esc(tip)}</title>` +
         `<rect x="${x - 12}" y="${y - 13}" width="${r + 19 + textW(lab(o))}" height="26" class="hit"/><circle cx="${x}" cy="${y}" r="${r}" class="dot"/>` +
         `<text x="${x + r + 7}" y="${y + 4.5}">${esc(lab(o))}</text></g>`;
     });
