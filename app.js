@@ -64,6 +64,7 @@
     openRel(rootOf(o), o, issue || curIssue());
   };
   const goOrg = (o) => openOrg(o);
+  window.OT_openOrg = (o) => openOrg(o);  // 연대체 흐름(flow.js)에서 단체 프로필 열기
 
   const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let LASTFIELD = '';
