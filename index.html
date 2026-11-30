@@ -78,6 +78,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 .oc{border-radius:10px;padding:10px 12px;border:1px solid var(--line);background:rgba(var(--rgb),.05);text-align:left}
 .oc.zero{background:transparent;border-style:dashed;color:var(--mute)}
 .oc.cur{background:rgba(var(--rgb),.16);border-color:var(--accent);color:var(--strong)}
+.obk{display:block;font-size:11.5px;line-height:1.35;color:var(--dim);margin-top:4px}
 .oc b{display:block;font-size:24px;font-variant-numeric:tabular-nums;margin-top:6px}.oc b small{font-size:13px;font-weight:400}
 .evs{margin-top:14px;display:flex;flex-direction:column;gap:2px}
 .ev{display:grid;grid-template-columns:110px minmax(0,1fr);gap:4px 14px;padding:10px 0;border-top:1px solid var(--line-soft);font-size:14px}
@@ -230,7 +231,7 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
 
  <section class="panel notice" aria-label="안내">
   <span class="over" style="flex:none;padding-top:1px">안내</span>
-  <p><b>이 사이트는 단체의 활동을 정리했을 뿐, 어떠한 평가도 하지 않습니다.</b> 원의 크기는 공개 기사·성명서에서 확인된 직접 활동 횟수이며, 단체의 성향이나 비중을 평가하지 않습니다. 모든 기록에는 원문 출처가 연결되어 있습니다.</p>
+  <p><b>이 사이트는 단체의 활동을 정리했을 뿐, 어떠한 평가도 하지 않습니다.</b> 원의 크기는 공개 기사·성명서·참가단체 명단에서 확인된 사건 참여 횟수이며, 단체의 성향이나 비중을 평가하지 않습니다. 모든 기록에는 원문 출처가 연결되어 있습니다.</p>
  </section>
 
  <section class="panel" aria-labelledby="tl-title">
@@ -263,7 +264,7 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
   <div class="muted" style="font-size:13px" id="field-legend"></div>
   <details class="members" id="others-box">
    <summary><span id="others-title"></span></summary>
-   <p class="muted" style="font-size:13px;margin:8px 0">참여 단체가 많아 활동 횟수가 많은 순서대로 원으로 표시하고, 나머지 단체는 아래에 모았습니다. 아래 단체도 모두 직접 활동 기록이 있습니다.</p>
+   <p class="muted" style="font-size:13px;margin:8px 0">참여 단체가 많아 참여 횟수가 많은 순서대로 원으로 표시하고, 나머지 단체는 아래에 모았습니다. 아래 단체도 모두 이 사건 참여 기록이 있습니다.</p>
    <ul class="olist" id="others"></ul>
   </details>
   <details class="members" id="members-box">
@@ -289,7 +290,7 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
     <div class="rel-lwrap">
      <button type="button" class="btn" id="rel-switch" hidden style="margin-bottom:8px;min-height:36px"></button>
      <div class="rel-left hs" id="rel-left"></div>
-     <div class="rel-legend" id="rel-legend"><span><i class="ln"></i>직할 산하</span><span><i class="ln aff"></i>공식 가맹</span><span><i class="ln uni"></i>상설 연합</span><span><i class="ck"></i>원 크기: 해당 단체 활동 횟수</span><span><i class="ck z"></i>이 사건 활동 없음</span><span><i class="ck m"></i>연대체 명단 등재</span></div>
+     <div class="rel-legend" id="rel-legend"><span><i class="ln"></i>직할 산하</span><span><i class="ln aff"></i>공식 가맹</span><span><i class="ln uni"></i>상설 연합</span><span><i class="ck"></i>원 크기: 해당 단체 참여 횟수</span><span><i class="ck z"></i>이 사건 참여 기록 없음</span></div>
     </div>
     <div class="rel-right hs" id="rel-right"></div>
     <section class="rel-rec" id="rel-rec" aria-label="단체 기록"></section>
@@ -314,7 +315,7 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
  <footer class="panel foot">
   <div class="foot-grid">
    <div><h3>수집 방식</h3>공개된 언론 기사와 단체 성명·보도자료에서 <b>단체명이 직접 언급된 활동</b>만 기록합니다. 개인은 기록하지 않습니다. 단, 공식 홈페이지나 공공기관·언론에 공개된 대표자(위원장·당대표·회장 등)는 기준 시점과 출처를 함께 밝혀 단체 프로필에 표기합니다. 근거가 되는 문장은 원문에서 짧게 발췌해 함께 보여줍니다(일부 보강 자료는 조사자가 정리한 근거 요약으로 표시).</div>
-   <div><h3>횟수 기준</h3>해당 사건과 관련해 단체의 입장이 확인된 직접 활동(집회·기자회견·성명 발표 등)만 횟수에 포함합니다. 연대체 참가 명단에 이름이 오른 경우는 '연대체 가입'으로 따로 표시하고 횟수에는 넣지 않습니다. 한 단체가 같은 날 동일 사건으로 벌인 활동은 보도가 여러 건이어도 1회로 셉니다. 날짜를 일 단위로 확정하지 못한 기록은 따로 표시합니다. 첫 화면에는 최상위(대표) 단체를 표시하며, 단체를 선택하면 직할 산하(실선)·공식 가맹(점선)·상설 연합 회원(청록 점선) 관계도를 확인할 수 있습니다. 전신·후신·개명·합당·분화 같은 조직 계보는 단체 프로필에 표시합니다. 이 관계들은 이름과 공식 자료로 확인된 경우만 연결하였으며, 어느 경우에도 하위·회원·전신 단체의 활동은 상위나 후신 단체의 횟수에 합산하지 않습니다.</div>
+   <div><h3>횟수 기준</h3>참여 횟수에는 해당 사건과 관련해 단체의 입장이 확인된 직접 활동(집회·기자회견·성명 발표 등)과 연대체 참가 명단 등재를 함께 셉니다. 한 단체가 같은 날 동일 사건으로 벌인 활동은 보도가 여러 건이어도 1회, 같은 연대체 명단은 1회로 셉니다. 날짜를 일 단위로 확정하지 못한 직접 활동은 출처별로 1회씩 셉니다. 기록관(123 아카이브) 기증 명단은 참여의 보완 근거로, 그 사건에 다른 기록이 없는 단체에 한해 1회로 인정합니다. 단체 기록에는 직접 활동·연대체·기증 내역을 나눠 표시합니다. 첫 화면에는 최상위(대표) 단체를 표시하며, 단체를 선택하면 직할 산하(실선)·공식 가맹(점선)·상설 연합 회원(청록 점선) 관계도를 확인할 수 있습니다. 전신·후신·개명·합당·분화 같은 조직 계보는 단체 프로필에 표시합니다. 이 관계들은 이름과 공식 자료로 확인된 경우만 연결하였으며, 어느 경우에도 하위·회원·전신 단체의 활동은 상위나 후신 단체의 횟수에 합산하지 않습니다.</div>
    <div><h3>한계</h3><span id="foot-note"></span> 언론 보도가 많은 단체일수록 기록이 더 많이 집계될 수 있습니다. '기록 없음'은 참여하지 않았다는 뜻이 아니라 수집한 자료에서 찾지 못했다는 뜻입니다. 지역별 보기는 2026년 11월 30일 기준 소재지 조사 결과를 우선 반영했으며, 미조사 단체는 단체명의 지명으로 자동 분류해 실제 활동 지역과 다를 수 있습니다(소재지 근거 URL은 확인된 단체에 한해 표시). 지도: 통계청 센서스용 행정구역 경계(2018, southkorea-maps 가공).</div>
   </div>
  </footer>

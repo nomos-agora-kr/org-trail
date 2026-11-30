@@ -14,7 +14,7 @@
   const MEMT = (t) => t === '연대체 가입' || t === '아카이브 기증';  // 횟수에 넣지 않는 명단 기록
   // 출처 표시: 원문 발췌(quote)가 있으면 인용, 없으면 조사자 근거 요약(note)
   const srcText = (s) => (s.quote ? `<q>${esc(s.quote)}</q>` : s.note ? `<div class="snote"><span>근거 요약</span> ${esc(s.note)}</div>` : '');
-  const memLabel = (r) => (r.type === '아카이브 기증' ? '123 아카이브 기증 단체 명단' : `${r.coalition} 참가단체 명단`);
+  const memLabel = (r) => (r.type === '아카이브 기증' ? '123 아카이브 기증 단체 명단 (참여 보완 근거)' : `${r.coalition} 참가단체 명단`);
 
   let D, ISSUE = {}, EV = {}, UND = {}, MEM = {}, YEARCOUNT = {}, LAST = {};
   const st = { sec: 'a', view: 'year', group: 'root', issue: {}, year: {}, org: null };
@@ -70,14 +70,25 @@
   const issuesOf = (sec) => D.issues.filter((i) => i.section === sec);
   const nEv = (org, ik) => Object.keys(EV[org + '\u0000' + ik] || {}).length;
   const nUnd = (org, ik) => new Set((UND[org + '\u0000' + ik] || []).map((r) => r.source)).size;
+  // 참여 횟수: 직접 활동(일 단위 날짜는 같은 날 1회, 날짜 미확인은 출처별 1회) + 연대체 가입(연대체별 1회)
+  // 아카이브 기증은 참여의 보완 근거: 다른 기록이 없을 때만 1회로 인정
+  const nCo = (org, ik) => new Set((MEM[org + '\u0000' + ik] || []).filter((r) => r.type === '연대체 가입').map((r) => r.coalition)).size;
+  const hasArch = (org, ik) => (MEM[org + '\u0000' + ik] || []).some((r) => r.type === '아카이브 기증');
+  const nAll = (org, ik) => { const b = nEv(org, ik) + nUnd(org, ik) + nCo(org, ik); return b || (hasArch(org, ik) ? 1 : 0); };
+  const brk = (org, ik) => {
+    const p = [], e = nEv(org, ik), u = nUnd(org, ik), c = nCo(org, ik), a = hasArch(org, ik);
+    if (e) p.push(`직접 활동 ${e}`); if (u) p.push(`날짜 미확인 ${u}`); if (c) p.push(`연대체 ${c}`);
+    if (a) p.push(e + u + c ? '아카이브 기증(보완)' : '아카이브 기증 1');
+    return p.join(' · ');
+  };
   const orgsIn = (ik) => {
     const s = new Set();
-    Object.keys(EV).concat(Object.keys(UND)).forEach((k) => { const [o, i] = k.split('\u0000'); if (i === ik) s.add(o); });
+    Object.keys(EV).concat(Object.keys(UND), Object.keys(MEM)).forEach((k) => { const [o, i] = k.split('\u0000'); if (i === ik) s.add(o); });
     return [...s];
   };
   const endOf = (i) => (i.open ? Math.max(i.start, LAST[i.key] || i.start) : i.end);
   const memOf = (ik) => [...new Set(Object.keys(MEM).filter((k) => k.endsWith('\u0000' + ik)).map((k) => k.split('\u0000')[0]))]
-    .filter((o) => !nEv(o, ik) && !nUnd(o, ik)).sort((a, b) => a.localeCompare(b, 'ko'));
+    .filter((o) => !nAll(o, ik)).sort((a, b) => a.localeCompare(b, 'ko'));
   const isMem = (org, ik) => !!MEM[org + '\u0000' + ik];
   const curIssue = () => {
     const list = issuesOf(st.sec);
@@ -411,7 +422,7 @@
       el.addEventListener('click', f);
       el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } });
     });
-    const dir = b.dir.map((o) => ({ o, n: nEv(o, ik), u: nUnd(o, ik) })).sort((x, y) => y.n - x.n || y.u - x.u || x.o.localeCompare(y.o, 'ko'));
+    const dir = b.dir.map((o) => ({ o, n: nAll(o, ik), u: 0 })).sort((x, y) => y.n - x.n || x.o.localeCompare(y.o, 'ko'));
     const mem = b.mem.slice().sort((x, y) => x.localeCompare(y, 'ko'));
     const total = dir.length + mem.length;
     const step = REDUCED ? 0 : Math.min(32, 1400 / Math.max(1, total)), base = first && !REDUCED ? 420 : 60;
@@ -419,12 +430,12 @@
     const line = (html, cls) => `<div class="gl ${cls || ''}" style="animation-delay:${Math.round(base + (k++) * step)}ms">${html}</div>`;
     const up = (o) => { if (!PAR[o]) return ''; const r = rootOf(o); return ` <span class="gu">${esc(r)} ${pathTo(o).some((x) => REL[x] && REL[x].t === 'a') ? '가맹' : '산하'}</span>`; };
     let h = line(`<span class="gp">$</span> 지역=${esc(G.region)} · 사건=${esc(G.issue.short)}`, 'cmd');
-    h += dir.map((d) => line(`<button type="button" class="go" data-o="${esc(d.o)}"><span class="gn">${esc(d.o)}</span>${up(d.o)}<span class="gc">${d.n ? d.n + '회' : '날짜 미확인'}</span></button>`)).join('');
+    h += dir.map((d) => line(`<button type="button" class="go" data-o="${esc(d.o)}"><span class="gn">${esc(d.o)}</span>${up(d.o)}<span class="gc">${d.n}회</span></button>`)).join('');
     if (mem.length) {
       h += line(`<span class="gp">#</span> 연대체 명단에만 등재된 단체 ${mem.length}곳 (활동 횟수 미반영)`, 'cmd sub');
       h += mem.map((o) => line(`<button type="button" class="go" data-o="${esc(o)}"><span class="gn">${esc(o)}</span>${up(o)}<span class="gc">명단 등재</span></button>`)).join('');
     }
-    h += line(`<span class="gp">✓</span> ${total}곳 · 직접 활동 ${dir.length} · 명단 등재 ${mem.length}<span class="gcur" aria-hidden="true"></span>`, 'cmd done');
+    h += line(`<span class="gp">✓</span> ${total}곳 · 참여 기록 합계 ${dir.reduce((x, d) => x + d.n, 0)}회<span class="gcur" aria-hidden="true"></span>`, 'cmd done');
     $('geo-list').innerHTML = h;
     $('geo-list').scrollTop = 0;
     $('geo-list').querySelectorAll('.go').forEach((el) => el.addEventListener('click', () => { closeGeo(); setTimeout(() => openOrg(el.dataset.o, G.issue), 170); }));
@@ -467,8 +478,7 @@
     return Object.entries(by).map(([r, set]) => {
       const sub = [...set].filter((o) => o !== r);
       const aff = sub.filter((o) => viaAff(o, r)).length;
-      const memSub = subtree(r).filter((o) => !dirIn(o, ik) && isMem(o, ik)).length;
-      return { name: r, n: nEv(r, ik), u: nUnd(r, ik), d: sub.length - aff, a: aff, rel: sub.length + memSub, kids: !!KIDS[r] };
+      return { name: r, n: nAll(r, ik), u: 0, d: sub.length - aff, a: aff, rel: sub.length, kids: !!KIDS[r] };
     });
   }
 
@@ -506,21 +516,21 @@
     $('field').hidden = geo; $('geo-field').hidden = !geo;
     if (geo) {
       const mems0 = memOf(issue.key);
-      $('issue-over').textContent += ` · 직접 활동 단체 ${flat.length}곳` + (mems0.length ? ` · 연대체 명단 ${mems0.length}곳` : '');
-      $('field-legend').textContent = '색이 진할수록 해당 지역에 있는 단체가 많습니다 · 숫자는 직접 활동 단체와 연대체 명단 등재 단체를 합친 수입니다';
+      $('issue-over').textContent += ` · 참여 단체 ${flat.length}곳`;
+      $('field-legend').textContent = '색이 진할수록 해당 지역에 있는 참여 단체가 많습니다 · 숫자는 이 사건 참여 단체 수입니다';
       $('others-box').hidden = true; $('members-box').hidden = true;
-      if (!st.org || !inSection(st.org)) st.org = flat.slice().sort((a, b) => nEv(b, issue.key) - nEv(a, issue.key))[0] || st.org;
+      if (!st.org || !inSection(st.org)) st.org = flat.slice().sort((a, b) => nAll(b, issue.key) - nAll(a, issue.key))[0] || st.org;
       renderGeo(issue); return;
     }
     const grouped = st.group === 'root';
-    let items = grouped ? rootItems(issue) : flat.map((o) => ({ name: o, n: nEv(o, issue.key), u: nUnd(o, issue.key), d: 0, a: 0, rel: 0, kids: !!KIDS[o] }));
+    let items = grouped ? rootItems(issue) : flat.map((o) => ({ name: o, n: nAll(o, issue.key), u: 0, d: 0, a: 0, rel: 0, kids: !!KIDS[o] }));
     items = items.map((o) => ({ ...o, sub: !o.n && !o.u, w: o.n || 0.6 }))
       .sort((a, b) => b.n - a.n || (b.d + b.a) - (a.d + a.a) || a.name.localeCompare(b.name, 'ko'));
     const mems = memOf(issue.key);
-    $('issue-over').textContent += ` · 직접 활동 단체 ${flat.length}곳` + (grouped ? ` · 최상위 조직 ${items.length}곳` : '') + (mems.length ? ` · 연대체 명단 ${mems.length}곳` : '');
+    $('issue-over').textContent += ` · 참여 단체 ${flat.length}곳` + (grouped ? ` · 최상위 조직 ${items.length}곳` : '');
     $('field-legend').textContent = grouped
-      ? '원의 면적은 해당 단체의 직접 활동 횟수입니다(같은 날은 1회) · 속이 빈 점선 원은 단체 자체의 기록은 없고 산하·가맹 조직의 기록만 있는 경우입니다 · +숫자는 이 사건과 관련된 산하·가맹 조직 수입니다(흐린 배지는 전체 등록 수) · 산하 조직이 있는 원을 누르면 관계도가 열립니다'
-      : '원의 면적은 이 사건과 관련된 직접 활동 횟수입니다(같은 날은 1회) · 점선 원은 날짜를 확정하지 못한 기록만 있는 단체입니다 · 작은 원은 이름이 가려져 있으니 눌러서 확인하세요';
+      ? '원의 면적은 해당 단체의 이 사건 참여 횟수입니다(직접 활동·연대체 참가 포함, 같은 날 활동은 1회) · 속이 빈 점선 원은 단체 자체의 기록은 없고 산하·가맹 조직의 기록만 있는 경우입니다 · +숫자는 이 사건과 관련된 산하·가맹 조직 수입니다(흐린 배지는 전체 등록 수) · 산하 조직이 있는 원을 누르면 관계도가 열립니다'
+      : '원의 면적은 이 사건 참여 횟수입니다(직접 활동·연대체 참가 포함, 같은 날 활동은 1회) · 작은 원은 이름이 가려져 있으니 눌러서 확인하세요';
     $('members-box').hidden = !mems.length;
     // 아카이브 기증 명단이 있는 사건(현재 윤석열 탄핵)에서만 기증 명단을 함께 안내
     const hasArch = mems.some((o) => (MEM[o + '\u0000' + issue.key] || []).some((r) => r.type === '아카이브 기증'));
@@ -534,17 +544,17 @@
     const main = items.filter((o) => !subs.includes(o)).slice(0, MAXB - subs.length);
     const shown = main.concat(subs), rest = items.filter((o) => !shown.includes(o));
     $('others-box').hidden = !rest.length;
-    $('others-title').textContent = `그 외 ${grouped ? '최상위 조직' : '직접 활동 단체'} ${rest.length}곳 보기`;
+    $('others-title').textContent = `그 외 ${grouped ? '최상위 조직' : '참여 단체'} ${rest.length}곳 보기`;
     // 가운데점 + 단체명 목록, 3~4열. 펼칠 때 위에서부터 차례로 출력
-    $('others').innerHTML = rest.map((o) => `<li><button type="button" class="oi" data-o="${esc(o.name)}" aria-pressed="${o.name === st.org}"><span class="od" aria-hidden="true">·</span><span class="on">${esc(o.name)}</span><span class="oc2">${o.n ? o.n + '회' : o.u ? '날짜 미확인' : ''}${o.rel ? ` +${o.rel}` : ''}</span></button></li>`).join('');
+    $('others').innerHTML = rest.map((o) => `<li><button type="button" class="oi" data-o="${esc(o.name)}" aria-pressed="${o.name === st.org}"><span class="od" aria-hidden="true">·</span><span class="on">${esc(o.name)}</span><span class="oc2">${o.n ? o.n + '회' : ''}${o.rel ? ` +${o.rel}` : ''}</span></button></li>`).join('');
     $('others').querySelectorAll('.oi').forEach((b) => b.addEventListener('click', () => pick(b.dataset.o, issue)));
     if (!items.length) { $('field').innerHTML = '<div class="empty">아직 수집된 직접 활동 기록이 없습니다.</div>'; if (!st.org || !inSection(st.org)) st.org = mems[0] || st.org; return; }
     const H = mobile() ? 1000 : 520;
     $('field').style.aspectRatio = `1000/${H}`;
     const placed = layout(shown, hash(issue.key + st.group), H);
     if (!st.org || !inSection(st.org)) {
-      const score = (o) => issuesOf(st.sec).reduce((a, i) => a + nEv(o, i.key), 0);
-      const top = flat.map((o) => ({ name: o, n: nEv(o, issue.key) })).sort((a, b) => b.n - a.n || score(b.name) - score(a.name))[0];
+      const score = (o) => issuesOf(st.sec).reduce((a, i) => a + nAll(o, i.key), 0);
+      const top = flat.map((o) => ({ name: o, n: nAll(o, issue.key) })).sort((a, b) => b.n - a.n || score(b.name) - score(a.name))[0];
       st.org = top ? top.name : st.org;
     }
     // 사건(또는 섹션·보기 방식)이 바뀔 때만 등장 효과: 큰 원부터 차례로, 빛났다가 원래 원과 글자가 보임
@@ -557,9 +567,9 @@
       const W = 1000, d = p.r * 2;
       const fs = (Math.max(1.05, Math.min(1.7, p.r / 38)) * (mobile() ? 1.9 : 1)).toFixed(2);
       const subTxt = [p.d ? `산하 ${p.d}` : '', p.a ? `가맹 ${p.a}` : ''].filter(Boolean).join(' · ');
-      const label = p.r >= (mobile() ? 40 : 30) ? `${softBreak(p.name)}\n${p.n ? p.n + '회' : p.sub && grouped ? subTxt : '날짜 미확인'}` : '';
-      const title = `${p.name} · ${p.n ? '활동 ' + p.n + '회' : '단체 자체 활동 기록 없음'}${p.u ? ' · 날짜 미확인 ' + p.u + '건' : ''}${subTxt ? ' · ' + subTxt : ''}${p.kids ? ` · 이 사건 관련 하위·가맹 ${p.rel}곳 / 전체 등록 ${subtree(p.name).length}곳 · 누르면 관계도` : ''}`;
-      const cls = 'bub' + (p.sub ? (grouped && (p.d || p.a) ? ' subonly' : ' undated') : '');
+      const label = p.r >= (mobile() ? 40 : 30) ? `${softBreak(p.name)}\n${p.n ? p.n + '회' : p.sub && grouped ? subTxt : ''}` : '';
+      const title = `${p.name} · ${p.n ? '참여 ' + p.n + '회 (' + brk(p.name, issue.key) + ')' : '단체 자체 참여 기록 없음'}${subTxt ? ' · ' + subTxt : ''}${p.kids ? ` · 이 사건 관련 하위·가맹 ${p.rel}곳 / 전체 등록 ${subtree(p.name).length}곳 · 누르면 관계도` : ''}`;
+      const cls = 'bub' + (p.sub && grouped && (p.d || p.a) ? ' subonly' : '');
       const on = grouped ? rootOf(st.org || '') === p.name : p.name === st.org;
       return `<button type="button" class="${cls}${anim ? ' enter' : ''}" data-o="${esc(p.name)}" aria-pressed="${on}" title="${esc(title)}" aria-label="${esc(title)}" style="${anim ? `--d:${Math.round(rank[idx] * step)}ms;` : ''}left:${((p.x - p.r) / W * 100).toFixed(2)}%;top:${((p.y - p.r) / H * 100).toFixed(2)}%;width:${(d / W * 100).toFixed(2)}%;height:${(d / H * 100).toFixed(2)}%;font-size:${fs}cqw">${esc(label)}${grouped && p.kids ? (p.rel ? `<span class="kid" aria-hidden="true">+${p.rel}</span>` : `<span class="kid all" aria-hidden="true">+${subtree(p.name).length}</span>`) : ''}${grouped && p.sub && subTxt && !label ? `<span class="sublab" aria-hidden="true">${esc(p.name.length > 11 ? p.name.slice(0, 10) + '…' : p.name)}<br>${esc(subTxt)}</span>` : ''}</button>`;
     }).join('');
@@ -600,7 +610,7 @@
     const ik = M.issue.key, root = M.root, all = subtree(root).concat((UMEM[root] || []).map((x) => x.m)), keep = relNodes();
     const nRel = [...keep].filter((o) => o !== root && actIn(o, ik)).length;
     $('rel-name').textContent = root;
-    $('rel-self').textContent = `이 사건 활동 ${nEv(root, ik)}회` + (nUnd(root, ik) ? ` · 날짜 미확인 ${nUnd(root, ik)}건` : '');
+    $('rel-self').textContent = `이 사건 참여 ${nAll(root, ik)}회` + (nAll(root, ik) ? ` (${brk(root, ik)})` : '');
     $('rel-issue').textContent = `${M.issue.name} · ${M.issue.period}`;
     document.querySelectorAll('#rel-tabs button').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.t === M.tab));
@@ -631,8 +641,8 @@
     const RH = 30, PADX = 20, PADY = 22, GAP = 56;
     const kids = (o) => tkids(o).filter((c) => keep.has(c) && c !== o);
     const TP = {};
-    const rad = (o) => { const n = nEv(o, ik); return n ? Math.min(16, 5 + 3.2 * Math.sqrt(n)) : nUnd(o, ik) ? 6 : isMem(o, ik) ? 3.5 : 7; };
-    const lab = (o) => (o === root ? o : shortName(o)) + (nEv(o, ik) ? ` · ${nEv(o, ik)}회` : '');
+    const rad = (o) => { const n = nAll(o, ik); return n ? Math.min(16, 5 + 3.2 * Math.sqrt(n)) : 7; };
+    const lab = (o) => (o === root ? o : shortName(o)) + (nAll(o, ik) ? ` · ${nAll(o, ik)}회` : '');
     const depth = {}, colW = [];
     const walk = (o, d) => { depth[o] = d; const ks = kids(o).filter((c) => !(c in depth)); ks.forEach((c) => { TP[c] = o; }); if (ks.length) colW[d] = Math.max(colW[d] || 0, rad(o) + 7 + textW(lab(o)) + GAP); ks.forEach((c) => walk(c, d + 1)); };
     walk(root, 0);
@@ -666,9 +676,9 @@
     });
     if (defs) s += `<defs>${defs}</defs>`;
     Object.keys(pos).forEach((o) => {
-      const { x, y } = pos[o], r = rad(o), n = nEv(o, ik);
-      const kind = n ? 'n' : nUnd(o, ik) ? 'u' : isMem(o, ik) ? 'm' : 'z';
-      const tip = `${o} · ${n ? n + '회' : kind === 'u' ? '날짜 미확인 기록' : kind === 'm' ? '연대체 명단 등재' : '이 사건 활동 없음'}`;
+      const { x, y } = pos[o], r = rad(o), n = nAll(o, ik);
+      const kind = n ? 'n' : 'z';
+      const tip = `${o} · ${n ? '참여 ' + n + '회 (' + brk(o, ik) + ')' : '이 사건 참여 기록 없음'}`;
       const delay = anim && o !== root ? ` style="animation-delay:${at[o] + DUR - 60}ms"` : '';
       s += `<g class="node k-${kind}${o === M.sel ? ' sel' : ''}${delay ? ' seq' : ''}"${delay} data-n="${esc(o)}" tabindex="0" role="button" aria-label="${esc(tip)}"><title>${esc(tip)}</title>` +
         `<rect x="${x - 12}" y="${y - 13}" width="${r + 19 + textW(lab(o))}" height="26" class="hit"/><circle cx="${x}" cy="${y}" r="${r}" class="dot"/>` +
@@ -678,9 +688,9 @@
   }
   function listTree(root, keep, ik) {
     const row = (o, d, par) => {
-      const n = nEv(o, ik), et = par ? etype(o, par) : null, t = et ? ETAG[et] : '';
+      const n = nAll(o, ik), et = par ? etype(o, par) : null, t = et ? ETAG[et] : '';
       const ks = d > 0 && !PAR[o] ? [] : tkids(o).filter((c) => keep.has(c));
-      return `<li><button type="button" class="tn${o === M.sel ? ' sel' : ''}${actIn(o, ik) ? ' on' : ''}" data-n="${esc(o)}">${t ? `<span class="rt ${et}">${t}</span>` : ''}${esc(d ? shortName(o) : o)}${n ? ` <small>${n}회</small>` : nUnd(o, ik) ? ' <small>날짜 미확인</small>' : isMem(o, ik) ? ' <small>명단 등재</small>' : ''}</button>${ks.length ? `<ul>${ks.map((c) => row(c, d + 1, o)).join('')}</ul>` : ''}</li>`;
+      return `<li><button type="button" class="tn${o === M.sel ? ' sel' : ''}${actIn(o, ik) ? ' on' : ''}" data-n="${esc(o)}">${t ? `<span class="rt ${et}">${t}</span>` : ''}${esc(d ? shortName(o) : o)}${n ? ` <small>${n}회</small>` : ''}</button>${ks.length ? `<ul>${ks.map((c) => row(c, d + 1, o)).join('')}</ul>` : ''}</li>`;
     };
     return `<ul class="ltree">${row(root, 0, null)}</ul>`;
   }
@@ -688,7 +698,7 @@
     const cnt = (o) => subtree(o).length;
     const row = (o) => {
       const ks = KIDS[o] || [], t = REL[o] && REL[o].t === 'a' ? '가맹' : '직할';
-      const b = `<button type="button" class="tn${o === M.sel ? ' sel' : ''}${actIn(o, ik) ? ' on' : ''}" data-n="${esc(o)}"><span class="rt ${REL[o].t}">${t}</span>${esc(shortName(o))}${nEv(o, ik) ? ` <small>${nEv(o, ik)}회</small>` : ''}</button>`;
+      const b = `<button type="button" class="tn${o === M.sel ? ' sel' : ''}${actIn(o, ik) ? ' on' : ''}" data-n="${esc(o)}"><span class="rt ${REL[o].t}">${t}</span>${esc(shortName(o))}${nAll(o, ik) ? ` <small>${nAll(o, ik)}회</small>` : ''}</button>`;
       if (!ks.length) return `<li>${b}</li>`;
       const open = o === M.sel || subtree(o).includes(M.sel) || subtree(o).some((x) => actIn(x, ik));
       return `<li><details${open ? ' open' : ''}><summary>${b} <small class="muted">하위 ${cnt(o)}</small></summary><ul>${ks.map(row).join('')}</ul></details></li>`;
@@ -699,7 +709,7 @@
       return list.length ? `<details class="tsec" open><summary>${name} <small class="muted">${list.length}곳 · 그 아래까지 ${list.reduce((a, c) => a + 1 + cnt(c), 0)}곳</small></summary><ul class="ltree">${list.map(row).join('')}</ul></details>` : '';
     };
     const um = UMEM[root] || [];
-    const usec = um.length ? `<details class="tsec" open><summary>상설 연합 회원 <small class="muted">${um.length}곳 · 평시 회원제 연합</small></summary><ul class="ltree">${um.map(({ m, sub }) => `<li><button type="button" class="tn${m === M.sel ? ' sel' : ''}${actIn(m, ik) ? ' on' : ''}" data-n="${esc(m)}"><span class="rt u">${esc(sub.replace('상설 연합 ', ''))}</span>${esc(m)}${nEv(m, ik) ? ` <small>${nEv(m, ik)}회</small>` : ''}</button></li>`).join('')}</ul></details>` : '';
+    const usec = um.length ? `<details class="tsec" open><summary>상설 연합 회원 <small class="muted">${um.length}곳 · 평시 회원제 연합</small></summary><ul class="ltree">${um.map(({ m, sub }) => `<li><button type="button" class="tn${m === M.sel ? ' sel' : ''}${actIn(m, ik) ? ' on' : ''}" data-n="${esc(m)}"><span class="rt u">${esc(sub.replace('상설 연합 ', ''))}</span>${esc(m)}${nAll(m, ik) ? ` <small>${nAll(m, ik)}회</small>` : ''}</button></li>`).join('')}</ul></details>` : '';
     return `<p class="muted" style="font-size:13px;margin:0 0 8px">이 사건 기록이 있는 조직은 진하게 표시됩니다.</p>${sec('d', '직할 산하')}${sec('a', '공식 가맹')}${usec}`;
   }
   function drawPanel() {
@@ -732,8 +742,8 @@
   function drawRecords() {
     const o = M.sel, R = $('rel-rec');
     if (M.recFor !== o) { M.recFor = o; M.recIssue = null; }
-    const all = D.issues, nOf = (i) => nEv(o, i.key);
-    const k = all.filter((i) => nOf(i)).length, tot = all.reduce((a, i) => a + nOf(i), 0), mk = all.filter((i) => isMem(o, i.key)).length;
+    const all = D.issues, nOf = (i) => nAll(o, i.key);
+    const k = all.filter((i) => nOf(i)).length, tot = all.reduce((a, i) => a + nOf(i), 0), mk = 0;
     let h = `<div class="rec-head"><div><span class="over">단체 기록</span><div class="rec-title">${esc(o)} <span class="dim" style="font-size:14px;font-weight:400">· 사건 ${k}개 · 총 ${tot}회${mk ? ` · 연대체 가입 ${mk}건` : ''}</span></div></div>` +
       `<div class="seg sm" role="group" aria-label="단체 기록 보기"><button type="button" data-rt="rec" aria-pressed="${M.rtab !== 'tl'}">사건별 기록</button><button type="button" data-rt="tl" aria-pressed="${M.rtab === 'tl'}">통합 타임라인</button></div></div>`;
     if (!SECOF[o] && !profileOf(o)) {
@@ -747,9 +757,9 @@
       ['a', 'b'].forEach((sec) => {
         const list = issuesOf(sec);
         h += `<div class="rec-sec">${esc(SECTIONS[sec].title)}</div><div class="cells">` + list.map((i) => {
-          const n = nOf(i), u = nUnd(o, i.key), m = isMem(o, i.key);
-          const cls = i.key === M.recIssue ? 'oc cur' : n || u || m ? 'oc' : 'oc zero';
-          return `<button type="button" class="${cls}" data-k="${i.key}" aria-pressed="${i.key === M.recIssue}" aria-label="${esc(i.name)} ${n}회"><span style="font-size:14px;font-weight:500">${esc(i.short)}</span><br><span style="font-size:12px;opacity:.8">${esc(i.period)}</span><b>${n}<small>회</small></b>${u ? `<span style="font-size:12px;opacity:.8">+날짜 미확인 ${u}</span><br>` : ''}${m ? '<span class="badge">연대체 가입</span>' : ''}</button>`;
+          const n = nOf(i), bd = n ? brk(o, i.key) : '';
+          const cls = i.key === M.recIssue ? 'oc cur' : n ? 'oc' : 'oc zero';
+          return `<button type="button" class="${cls}" data-k="${i.key}" aria-pressed="${i.key === M.recIssue}" aria-label="${esc(i.name)} 참여 ${n}회"><span style="font-size:14px;font-weight:500">${esc(i.short)}</span><br><span style="font-size:12px;opacity:.8">${esc(i.period)}</span><b>${n}<small>회</small></b>${bd ? `<span class="obk">${esc(bd)}</span>` : ''}</button>`;
         }).join('') + '</div>';
       });
       const rows = [];
@@ -796,6 +806,6 @@
     document.querySelectorAll('#group-seg button').forEach((b) => b.addEventListener('click', () => { st.group = b.dataset.g; render(); }));
   }
 
-  const inSection = (org) => issuesOf(st.sec).some((i) => nEv(org, i.key) || nUnd(org, i.key) || isMem(org, i.key));
+  const inSection = (org) => issuesOf(st.sec).some((i) => nAll(org, i.key));
 
 })();
