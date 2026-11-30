@@ -140,14 +140,14 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
 .ptl q{display:block;color:var(--dim);font-size:13px;margin-top:4px;quotes:"“" "”"}.ptl .ts{font-size:13px;margin-top:2px}
 .ib{font-size:12px;padding:1px 8px;border-radius:4px;border:1px solid var(--line-strong);background:rgba(var(--rgb),.08);color:var(--strong);margin-top:3px}
 .ib:hover{border-color:var(--accent);color:var(--accent)}
-.olist{list-style:none;margin:4px 0 0;padding:0;column-count:4;column-gap:28px}
+.olist{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:28px}
 .olist li{break-inside:avoid}
 .olist.run li{animation:glIn .16s ease-out backwards;animation-delay:var(--i,0ms)}
 .oi{display:flex;align-items:baseline;gap:6px;width:100%;min-height:32px;padding:4px 2px;border:0;background:transparent;text-align:left;color:var(--text);font-size:14px;line-height:1.35}
 .oi:hover,.oi:focus-visible{color:var(--accent)}.oi[aria-pressed=true]{color:var(--accent);font-weight:700}
 .oi .od{flex:none;color:var(--accent);font-weight:700;width:8px}.oi .on{min-width:0}
 .oi .oc2{flex:none;margin-left:auto;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;padding-left:6px}
-@media (max-width:1100px){.olist{column-count:3}}@media (max-width:760px){.olist{column-count:2}}@media (max-width:460px){.olist{column-count:1}}
+@media (max-width:1100px){.olist{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:760px){.olist{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:460px){.olist{grid-template-columns:1fr}}
 .bub.enter{animation:bubIn .9s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:var(--d,0ms)}
 .bub.enter>span{animation:fadeIn .35s ease-out backwards;animation-delay:calc(var(--d,0ms) + .55s)}
 @keyframes bubIn{0%{opacity:0;transform:scale(.5);background:rgba(var(--rgb),.95);border-color:var(--accent);box-shadow:0 0 0 0 rgba(var(--rgb),0);color:transparent}
@@ -165,16 +165,20 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
 .rt{display:inline-block;font-size:11px;line-height:1.4;padding:0 6px;border-radius:4px;border:1px solid var(--line-strong);color:var(--dim);vertical-align:1px;margin-right:4px;font-weight:400}.rt.a{border-style:dashed}
 .rel{position:fixed;inset:0;z-index:50;background:rgba(10,12,16,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:24px;opacity:0;transition:opacity .16s}
 #field[hidden],#geo-field[hidden],.rel[hidden]{display:none}.rel.show{opacity:1}
-.rel-box{width:min(1180px,100%);height:min(820px,100%);display:flex;flex-direction:column;background:rgba(20,24,32,.88);border:1px solid rgba(255,255,255,.12);border-radius:16px;transform:scale(.97);transition:transform .16s;overflow:hidden}
+.rel-box{width:min(1180px,100%);height:min(900px,100%);display:flex;flex-direction:column;background:rgba(20,24,32,.88);border:1px solid rgba(255,255,255,.12);border-radius:16px;transform:scale(.97);transition:transform .16s;overflow:hidden}
 .rel.show .rel-box{transform:none}
 .rel-head{display:flex;justify-content:space-between;gap:12px;padding:16px 20px 12px;border-bottom:1px solid rgba(255,255,255,.08)}
 .rel-title{font-size:21px;font-weight:700;color:var(--strong);margin-top:2px}.rel-title .cnt{font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--accent);color:var(--ink);vertical-align:3px;white-space:nowrap}
 .rel-rule{margin:4px 0 10px;font-size:13px;color:var(--dim)}
 .rel-x{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:transparent;font-size:24px;line-height:1;color:var(--strong)}
-.rel-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,6fr) minmax(0,4fr)}
-.rel-lwrap{display:flex;flex-direction:column;min-height:0;padding:12px 0 10px 16px;border-right:1px solid rgba(255,255,255,.08)}
+.rel-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,6fr) minmax(0,4fr);grid-template-rows:min(420px,52vh) auto;overflow-y:auto}
+.rel-rec{grid-column:1/-1;padding:16px 20px 24px;border-top:1px solid rgba(255,255,255,.1)}
+.rec-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap}.rec-title{font-size:19px;font-weight:700;color:var(--strong);margin-top:2px}
+.rec-sec{margin-top:16px;font-size:13px;font-weight:700;color:var(--dim)}
+.rel-rec .cells{margin-top:8px}.rel-rec .tl-top{margin-top:14px}
+.rel-lwrap{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:12px 0 10px 16px;border-right:1px solid rgba(255,255,255,.08)}
 .rel-left{flex:1;min-height:0;overflow:auto;padding-right:12px}
-.rel-right{overflow:auto;padding:16px 20px}
+.rel-right{overflow:auto;padding:16px 20px;min-height:0}
 .rel-right h3{margin:6px 0 8px;font-size:18px;color:var(--strong)}
 .crumb{font-size:13px;color:var(--dim);line-height:1.9}.crumb .lk{font-size:13px}
 .relrow{font-size:14px;color:var(--dim);line-height:1.8}
@@ -197,7 +201,7 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
 .tn{background:none;border:0;padding:5px 4px;min-height:34px;text-align:left;color:var(--mute);font-size:14px}.tn.on{color:var(--strong);font-weight:700}.tn small{font-weight:400;color:var(--dim)}
 .tn.sel{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .tsec{margin-bottom:10px}.tsec>summary{font-size:15px;color:var(--strong);cursor:pointer;min-height:36px;display:flex;align-items:center;gap:8px}
-@media (max-width:768px){.rel{padding:0;align-items:flex-end}.rel-box{height:96vh;border-radius:16px 16px 0 0}.rel-body{display:flex;flex-direction:column;overflow:auto}.rel-lwrap{border-right:0;border-bottom:1px solid rgba(255,255,255,.08);padding:10px 12px;flex:none}.rel-left{max-height:46vh}.rel-right{overflow:visible;padding:14px 16px 28px}.rel-head{padding:12px 14px 10px}.rel-title{font-size:18px}}
+@media (max-width:768px){.rel{padding:0;align-items:flex-end}.rel-box{height:96vh;border-radius:16px 16px 0 0}.rel-body{display:flex;flex-direction:column;overflow:auto}.rel-body>*{flex:none}.rel-rec{padding:14px 16px 28px}.rel-lwrap{border-right:0;border-bottom:1px solid rgba(255,255,255,.08);padding:10px 12px;flex:none}.rel-left{max-height:46vh}.rel-right{overflow:visible;padding:14px 16px 28px}.rel-head{padding:12px 14px 10px}.rel-title{font-size:18px}}
 @media (prefers-reduced-motion:reduce){.rel,.rel-box,.geo-left,.geo-list{transition:none}.gl,.gcur,.olist.run li{animation:none!important}.bub.enter,.bub.enter>span,.rtree .node,.rtree .dot{animation:none!important}}
 .foot{font-size:13px;color:var(--mute);line-height:1.7}
 .foot h3{font-size:15px;color:var(--strong);margin:0 0 6px}
@@ -266,16 +270,6 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
   </details>
  </section>
 
- <section class="panel" aria-labelledby="org-name" id="org">
-  <span class="over">단체 기록</span>
-  <div style="font-size:20px;font-weight:700;color:var(--strong);margin-top:2px"><span id="org-name"></span> <span id="org-sum" style="font-size:15px;font-weight:400;color:var(--dim)"></span></div>
-  <div id="org-tree" class="tree" hidden></div>
-  <div class="seg sm" id="org-tabs" role="group" aria-label="단체 기록 보기" style="width:max-content;max-width:100%;margin-top:10px"><button type="button" data-ot="rec">활동 기록</button><button type="button" data-ot="prof">단체 프로필 · 타임라인</button></div>
-  <div class="cells" id="org-cells"></div>
-  <div class="evs" id="org-evs"></div>
-  <div class="prof" id="org-prof" hidden></div>
-  <div class="cross"><span class="dim" style="font-size:14px" id="cross-txt"></span><button type="button" class="btn" id="cross-btn">이 단체를 그 섹션에서 보기 →</button></div>
- </section>
 
  <div class="rel" id="rel" hidden role="dialog" aria-modal="true" aria-labelledby="rel-name">
   <div class="rel-box" id="rel-box">
@@ -288,13 +282,14 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
     </div>
     <button type="button" class="rel-x" id="rel-close" aria-label="닫기">×</button>
    </div>
-   <div class="rel-body">
+   <div class="rel-body hs" id="rel-body">
     <div class="rel-lwrap">
      <button type="button" class="btn" id="rel-switch" hidden style="margin-bottom:8px;min-height:36px"></button>
      <div class="rel-left hs" id="rel-left"></div>
      <div class="rel-legend" id="rel-legend"><span><i class="ln"></i>직할 산하</span><span><i class="ln aff"></i>공식 가맹</span><span><i class="ck"></i>원 크기 = 본인 직접 횟수</span><span><i class="ck z"></i>이 사건 직접 기록 없음</span><span><i class="ck m"></i>연대체 명단 가입만</span></div>
     </div>
     <div class="rel-right hs" id="rel-right"></div>
+    <section class="rel-rec" id="rel-rec" aria-label="단체 기록"></section>
    </div>
   </div>
  </div>
