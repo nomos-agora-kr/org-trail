@@ -114,6 +114,10 @@
     $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); once(); } });
     $('q').addEventListener('input', () => { last = ''; });
     document.querySelectorAll('.seg button[data-view]').forEach((b) => b.addEventListener('click', () => { st.view = b.dataset.view; render(); }));
+    $('others-box').addEventListener('toggle', () => {
+      const l = $('others'); l.classList.remove('run');
+      if ($('others-box').open && !REDUCED) { void l.offsetWidth; l.classList.add('run'); }
+    });
     document.querySelectorAll('#org-tabs [data-ot]').forEach((b) => b.addEventListener('click', () => { st.otab = b.dataset.ot; renderOrg(curIssue()); }));
     $('cross-btn').addEventListener('click', () => {
       const other = st.sec === 'a' ? 'b' : 'a';
@@ -518,8 +522,10 @@
     const shown = main.concat(subs), rest = items.filter((o) => !shown.includes(o));
     $('others-box').hidden = !rest.length;
     $('others-title').textContent = `그 외 ${grouped ? '최상위 조직' : '직접 활동 단체'} ${rest.length}곳 보기`;
-    $('others').innerHTML = rest.map((o) => `<button type="button" class="mchip" style="border-style:solid" data-o="${esc(o.name)}" aria-pressed="${o.name === st.org}">${esc(o.name)} ${o.n ? o.n + '회' : ''}${o.rel ? ` <small>+${o.rel}</small>` : ''}</button>`).join('');
-    $('others').querySelectorAll('.mchip').forEach((b) => b.addEventListener('click', () => pick(b.dataset.o, issue, true)));
+    // 가운데점 + 단체명 목록, 3~4열. 펼칠 때 위에서부터 차례로 출력
+    const ostep = Math.min(22, 1200 / Math.max(1, rest.length));
+    $('others').innerHTML = rest.map((o, i) => `<li style="--i:${Math.round(i * ostep)}ms"><button type="button" class="oi" data-o="${esc(o.name)}" aria-pressed="${o.name === st.org}"><span class="od" aria-hidden="true">·</span><span class="on">${esc(o.name)}</span><span class="oc2">${o.n ? o.n + '회' : o.u ? '날짜 미확인' : ''}${o.rel ? ` +${o.rel}` : ''}</span></button></li>`).join('');
+    $('others').querySelectorAll('.oi').forEach((b) => b.addEventListener('click', () => pick(b.dataset.o, issue, true)));
     if (!items.length) { $('field').innerHTML = '<div class="empty">아직 수집된 직접 활동 기록이 없습니다.</div>'; if (!st.org || !inSection(st.org)) st.org = mems[0] || st.org; return; }
     const H = mobile() ? 1000 : 520;
     $('field').style.aspectRatio = `1000/${H}`;
@@ -751,6 +757,10 @@
     // 활동 기록 | 단체 프로필 탭 (단체가 바뀌면 활동 기록으로 돌아감)
     if (st.otabFor !== org) { st.otab = 'rec'; st.otabFor = org; }
     const pfOn = st.otab === 'prof';
+    $('others-box').addEventListener('toggle', () => {
+      const l = $('others'); l.classList.remove('run');
+      if ($('others-box').open && !REDUCED) { void l.offsetWidth; l.classList.add('run'); }
+    });
     document.querySelectorAll('#org-tabs [data-ot]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ot === st.otab)));
     $('org-tabs').querySelector('[data-ot=prof]').textContent = profileOf(org) ? '단체 프로필 · 타임라인' : '통합 타임라인';
     ['org-cells', 'org-evs'].forEach((id) => { $(id).hidden = pfOn; });

@@ -140,6 +140,14 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
 .ptl q{display:block;color:var(--dim);font-size:13px;margin-top:4px;quotes:"“" "”"}.ptl .ts{font-size:13px;margin-top:2px}
 .ib{font-size:12px;padding:1px 8px;border-radius:4px;border:1px solid var(--line-strong);background:rgba(var(--rgb),.08);color:var(--strong);margin-top:3px}
 .ib:hover{border-color:var(--accent);color:var(--accent)}
+.olist{list-style:none;margin:4px 0 0;padding:0;column-count:4;column-gap:28px}
+.olist li{break-inside:avoid}
+.olist.run li{animation:glIn .16s ease-out backwards;animation-delay:var(--i,0ms)}
+.oi{display:flex;align-items:baseline;gap:6px;width:100%;min-height:32px;padding:4px 2px;border:0;background:transparent;text-align:left;color:var(--text);font-size:14px;line-height:1.35}
+.oi:hover,.oi:focus-visible{color:var(--accent)}.oi[aria-pressed=true]{color:var(--accent);font-weight:700}
+.oi .od{flex:none;color:var(--accent);font-weight:700;width:8px}.oi .on{min-width:0}
+.oi .oc2{flex:none;margin-left:auto;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;padding-left:6px}
+@media (max-width:1100px){.olist{column-count:3}}@media (max-width:760px){.olist{column-count:2}}@media (max-width:460px){.olist{column-count:1}}
 .bub.enter{animation:bubIn .9s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:var(--d,0ms)}
 .bub.enter>span{animation:fadeIn .35s ease-out backwards;animation-delay:calc(var(--d,0ms) + .55s)}
 @keyframes bubIn{0%{opacity:0;transform:scale(.5);background:rgba(var(--rgb),.95);border-color:var(--accent);box-shadow:0 0 0 0 rgba(var(--rgb),0);color:transparent}
@@ -190,7 +198,7 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
 .tn.sel{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .tsec{margin-bottom:10px}.tsec>summary{font-size:15px;color:var(--strong);cursor:pointer;min-height:36px;display:flex;align-items:center;gap:8px}
 @media (max-width:768px){.rel{padding:0;align-items:flex-end}.rel-box{height:96vh;border-radius:16px 16px 0 0}.rel-body{display:flex;flex-direction:column;overflow:auto}.rel-lwrap{border-right:0;border-bottom:1px solid rgba(255,255,255,.08);padding:10px 12px;flex:none}.rel-left{max-height:46vh}.rel-right{overflow:visible;padding:14px 16px 28px}.rel-head{padding:12px 14px 10px}.rel-title{font-size:18px}}
-@media (prefers-reduced-motion:reduce){.rel,.rel-box,.geo-left,.geo-list{transition:none}.gl,.gcur{animation:none!important}.bub.enter,.bub.enter>span,.rtree .node,.rtree .dot{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.rel,.rel-box,.geo-left,.geo-list{transition:none}.gl,.gcur,.olist.run li{animation:none!important}.bub.enter,.bub.enter>span,.rtree .node,.rtree .dot{animation:none!important}}
 .foot{font-size:13px;color:var(--mute);line-height:1.7}
 .foot h3{font-size:15px;color:var(--strong);margin:0 0 6px}
 .foot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
@@ -249,7 +257,7 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
   <details class="members" id="others-box">
    <summary><span id="others-title"></span></summary>
    <p class="muted" style="font-size:13px;margin:8px 0">원으로 다 그리기엔 단체가 많아, 횟수가 많은 단체부터 원으로 표시하고 나머지는 여기 모았습니다. 이 단체들도 직접 활동 기록이 있습니다.</p>
-   <div class="mchips" id="others"></div>
+   <ul class="olist" id="others"></ul>
   </details>
   <details class="members" id="members-box">
    <summary><span id="members-title"></span></summary>
