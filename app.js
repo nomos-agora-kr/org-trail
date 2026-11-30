@@ -15,7 +15,7 @@
   let D, ISSUE = {}, EV = {}, UND = {}, MEM = {}, YEARCOUNT = {}, LAST = {};
   const st = { sec: 'a', view: 'year', group: 'root', issue: {}, year: {}, org: null };
 
-  fetch('data.json').then((r) => r.json()).then((data) => { D = data; prepare(); bind(); bindRel(); render(); })
+  fetch('data.json').then((r) => r.json()).then((data) => { D = data; prepare(); bind(); bindRel(); bindGeo(); render(); })
     .catch(() => { document.querySelector('.wrap').insertAdjacentHTML('beforeend', '<div class="panel">데이터를 불러오지 못했습니다.</div>'); });
 
   function prepare() {
@@ -221,6 +221,141 @@
     return [];
   }
 
+  // ── 지역별 보기 ─────────────────────────────────────
+  // 단체명에 들어 있는 지명(시·도, 시·군·구)으로 광역 단위를 자동 분류. 가장 앞에 나오는 지명을 기준으로 함
+  const RG = {
+    서울: '서울|종로|용산|성동|광진|동대문|중랑|성북|강북|도봉|노원|은평|서대문|마포|양천|강서|구로|금천|영등포|동작구|동작지역|관악|서초|강남|송파|강동',
+    부산: '부산|부경|해운대|사하|사상|동래|연제|영도|기장|금정',
+    대구: '대구|대경|달서|달성',
+    인천: '인천|부평|계양|미추홀|강화',
+    광주: '광주|광전|광산구',
+    대전: '(?<!연)대전|대덕',
+    울산: '울산|울주',
+    세종: '세종',
+    경기: '경기|수원|성남|고양(?!이)|용인|부천|안산|안양|남양주|화성|평택|의정부|시흥|파주|김포|광명|군포|하남|오산|이천|안성|의왕|양주|포천|여주|동두천|과천|구리|가평|양평|연천',
+    강원: '강원|춘천|원주|강릉|동해|태백|속초|삼척|홍천|횡성|영월|평창|정선군|정선지역|철원|화천|양구|양양',
+    충북: '충북|청주|충주|제천|보은군|옥천|영동군|영동지역|증평|진천|괴산|단양',
+    충남: '충남|천안|공주시|보령|아산|서산|논산|계룡|당진(?!주)|금산|부여군|서천|청양|홍성|태안',
+    전북: '전북|전주|군산|익산|정읍|남원|김제|완주군|진안|무주|임실|순창|고창|부안',
+    전남: '전남|목포|여수|순천|나주|광양|담양|곡성|구례|고흥|보성|화순|장흥|강진|해남|영암|무안|함평|영광군|영광지역|장성군|완도|진도군|신안',
+    경북: '경북|포항|경주|김천|안동|구미|영주|영천|문경|경산|군위|의성|청송|영덕|청도|성주|칠곡|예천|울진|울릉',
+    경남: '경남|창원|마산|진주|통영|사천|김해|밀양|거제|양산|의령|함안|창녕|남해|하동|산청|함양|거창|합천',
+    제주: '제주|서귀포'
+  };
+  const RG_TOK = [];
+  Object.entries(RG).forEach(([r, s]) => s.split('|').forEach((t) => RG_TOK.push([t, r])));
+  RG_TOK.sort((a, b) => b[0].replace(/\(.*\)/, '').length - a[0].replace(/\(.*\)/, '').length);
+  const RG_RE = new RegExp(RG_TOK.map(([t]) => `(${t})`).join('|'), 'g');
+  const RG_CACHE = {};
+  const NATION = '전국·지역 미상';
+  const regionOf = (o) => {
+    if (o in RG_CACHE) return RG_CACHE[o];
+    RG_RE.lastIndex = 0; const m = RG_RE.exec(o);
+    let r = NATION;
+    if (m) { const gi = m.slice(1).findIndex((x) => x !== undefined); r = RG_TOK[gi][1]; }
+    return (RG_CACHE[o] = r);
+  };
+  let MAP = null;
+  const loadMap = () => MAP ? Promise.resolve(MAP) : fetch('korea.json').then((r) => r.json()).then((m) => (MAP = m));
+  const LABEL_FIX = { 전남: [6, 20], 서울: [-6, -4], 인천: [-16, 4], 경기: [10, 22], 대전: [0, 2], 세종: [-8, -8], 광주: [0, 0], 대구: [0, 0], 울산: [6, 0], 부산: [6, 4] };
+  function regionData(issue) {
+    const ik = issue.key, by = {};
+    const add = (o, kind) => { const r = regionOf(o); (by[r] ||= { dir: [], mem: [] })[kind].push(o); };
+    orgsIn(ik).forEach((o) => add(o, 'dir'));
+    memOf(ik).forEach((o) => add(o, 'mem'));
+    return by;
+  }
+  function mapSvg(by, sel, cls) {
+    const max = Math.max(1, ...MAP.regions.map((g) => (by[g.name] ? by[g.name].dir.length + by[g.name].mem.length : 0)));
+    let s = `<svg class="kmap ${cls || ''}" viewBox="-10 -6 ${MAP.w + 20} ${MAP.h + 12}" role="group" aria-label="지역 지도">`;
+    MAP.regions.forEach((g) => {
+      const b = by[g.name], n = b ? b.dir.length + b.mem.length : 0;
+      const a = n ? (0.14 + 0.66 * Math.sqrt(n / max)).toFixed(2) : '0.04';
+      s += `<path d="${g.d}" class="rg${g.name === sel ? ' sel' : ''}${n ? '' : ' none'}" data-r="${g.name}" style="fill:rgba(var(--rgb),${a})" tabindex="0" role="button" aria-label="${g.name} 단체 ${n}곳"><title>${g.name} · 단체 ${n}곳</title></path>`;
+    });
+    MAP.regions.forEach((g) => {
+      const b = by[g.name], n = b ? b.dir.length + b.mem.length : 0, f = LABEL_FIX[g.name] || [0, 0];
+      const x = g.lx + f[0], y = g.ly + f[1];
+      s += `<text class="rl${n ? '' : ' none'}" x="${x}" y="${y}" text-anchor="middle">${g.name}<tspan x="${x}" dy="13">${n || ''}</tspan></text>`;
+    });
+    return s + '</svg>';
+  }
+  function renderGeo(issue) {
+    const box = $('geo-field');
+    loadMap().then(() => {
+      if (st.group !== 'region') return;
+      const by = regionData(issue), nat = by[NATION] || { dir: [], mem: [] };
+      const tot = (r) => (by[r] ? by[r].dir.length + by[r].mem.length : 0);
+      const regs = MAP.regions.map((g) => g.name).filter((r) => tot(r)).sort((a, b) => tot(b) - tot(a));
+      box.innerHTML = `<div class="geo-wrap"><div class="geo-map">${mapSvg(by, null)}</div><div class="geo-side">` +
+        `<p class="muted" style="font-size:13px;margin:0 0 10px">지역을 누르면 그 지역 단체 목록이 열립니다. 색이 진할수록 단체가 많습니다.</p>` +
+        `<button type="button" class="btn geo-nat" data-r="${NATION}">${NATION} ${nat.dir.length + nat.mem.length}곳 →</button>` +
+        `<div class="mchips" style="margin-top:12px">${regs.map((r) => `<button type="button" class="mchip" style="border-style:solid" data-r="${r}">${r} ${tot(r)}</button>`).join('')}</div>` +
+        `<p class="muted" style="font-size:12px;margin:12px 0 0">지역은 단체명에 들어 있는 지명으로 자동 분류했습니다. 이름에 지명이 없는 단체는 '${NATION}'에 모았습니다.</p></div></div>`;
+      box.querySelectorAll('[data-r]').forEach((el) => {
+        const f = () => openGeo(el.dataset.r, issue);
+        el.addEventListener('click', f);
+        el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } });
+      });
+    });
+  }
+  const G = { region: null, issue: null, ret: null };
+  function openGeo(region, issue) {
+    G.region = region; G.issue = issue; G.ret = document.activeElement;
+    $('geo').hidden = false; document.body.style.overflow = 'hidden';
+    $('geo-body').classList.remove('split');
+    drawGeo(true);
+    requestAnimationFrame(() => { $('geo').classList.add('show'); setTimeout(() => $('geo-body').classList.add('split'), REDUCED ? 0 : 140); });
+    setTimeout(() => $('geo-close').focus(), 0);
+  }
+  function closeGeo() {
+    $('geo').classList.remove('show'); document.body.style.overflow = '';
+    setTimeout(() => { $('geo').hidden = true; }, 160);
+    if (G.ret && G.ret.focus) G.ret.focus();
+  }
+  function drawGeo(first) {
+    const by = regionData(G.issue), b = by[G.region] || { dir: [], mem: [] }, ik = G.issue.key;
+    $('geo-name').textContent = `${G.region} · 단체 ${b.dir.length + b.mem.length}곳`;
+    $('geo-issue').textContent = `${G.issue.name} · ${G.issue.period}`;
+    $('geo-map').innerHTML = mapSvg(by, G.region, 'pop') + `<button type="button" class="btn geo-nat" data-r="${NATION}" style="margin-top:8px"${G.region === NATION ? ' aria-pressed="true"' : ''}>${NATION} ${(by[NATION] ? by[NATION].dir.length + by[NATION].mem.length : 0)}곳</button>`;
+    $('geo-map').querySelectorAll('[data-r]').forEach((el) => {
+      const f = () => { if (el.dataset.r !== G.region) { G.region = el.dataset.r; drawGeo(false); } };
+      el.addEventListener('click', f);
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } });
+    });
+    const dir = b.dir.map((o) => ({ o, n: nEv(o, ik), u: nUnd(o, ik) })).sort((x, y) => y.n - x.n || y.u - x.u || x.o.localeCompare(y.o, 'ko'));
+    const mem = b.mem.slice().sort((x, y) => x.localeCompare(y, 'ko'));
+    const total = dir.length + mem.length;
+    const step = REDUCED ? 0 : Math.min(32, 1400 / Math.max(1, total)), base = first && !REDUCED ? 420 : 60;
+    let k = 0;
+    const line = (html, cls) => `<div class="gl ${cls || ''}" style="animation-delay:${Math.round(base + (k++) * step)}ms">${html}</div>`;
+    const up = (o) => { if (!PAR[o]) return ''; const r = rootOf(o); return ` <span class="gu">${esc(r)} ${pathTo(o).some((x) => REL[x] && REL[x].t === 'a') ? '가맹' : '산하'}</span>`; };
+    let h = line(`<span class="gp">$</span> 지역=${esc(G.region)} · 사건=${esc(G.issue.short)}`, 'cmd');
+    h += dir.map((d) => line(`<button type="button" class="go" data-o="${esc(d.o)}"><span class="gn">${esc(d.o)}</span>${up(d.o)}<span class="gc">${d.n ? d.n + '회' : '날짜 미확인'}</span></button>`)).join('');
+    if (mem.length) {
+      h += line(`<span class="gp">#</span> 연대체 명단 가입만 ${mem.length}곳 (횟수에 넣지 않음)`, 'cmd sub');
+      h += mem.map((o) => line(`<button type="button" class="go" data-o="${esc(o)}"><span class="gn">${esc(o)}</span>${up(o)}<span class="gc">명단 가입</span></button>`)).join('');
+    }
+    h += line(`<span class="gp">✓</span> ${total}곳 · 직접 활동 ${dir.length} · 명단 가입 ${mem.length}<span class="cur" aria-hidden="true"></span>`, 'cmd done');
+    $('geo-list').innerHTML = h;
+    $('geo-list').scrollTop = 0;
+    $('geo-list').querySelectorAll('.go').forEach((el) => el.addEventListener('click', () => { closeGeo(); goOrg(el.dataset.o); }));
+  }
+  function bindGeo() {
+    $('geo-close').addEventListener('click', closeGeo);
+    $('geo').addEventListener('click', (e) => { if (e.target === $('geo')) closeGeo(); });
+    document.addEventListener('keydown', (e) => {
+      if ($('geo').hidden) return;
+      if (e.key === 'Escape') closeGeo();
+      if (e.key === 'Tab') {
+        const f = [...$('geo-box').querySelectorAll('button,a,[tabindex="0"]')].filter((x) => x.offsetParent !== null || x.closest('svg'));
+        if (!f.length) return;
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      }
+    });
+  }
+
   // ── 최상위 조직 보기 ────────────────────────────────
   const rootOf = (o) => { let x = o, n = 0; while (PAR[x] && n++ < 20) x = PAR[x]; return x; };
   const pathTo = (o) => { const p = [o]; let x = o, n = 0; while (PAR[x] && n++ < 20) { x = PAR[x]; p.unshift(x); } return p; };
@@ -279,6 +414,16 @@
     $('issue-rule').textContent = issue.rule;
     document.querySelectorAll('#group-seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.g === st.group)));
     const flat = orgsIn(issue.key);
+    const geo = st.group === 'region';
+    $('field').hidden = geo; $('geo-field').hidden = !geo;
+    if (geo) {
+      const mems0 = memOf(issue.key);
+      $('issue-over').textContent += ` · 직접 활동 단체 ${flat.length}곳` + (mems0.length ? ` · 연대체 가입 ${mems0.length}곳` : '');
+      $('field-legend').textContent = '색이 진할수록 그 지역 이름이 들어간 단체가 많습니다 · 숫자 = 직접 활동 단체 + 연대체 명단 가입 단체 수';
+      $('others-box').hidden = true; $('members-box').hidden = true;
+      if (!st.org || !inSection(st.org)) st.org = flat.slice().sort((a, b) => nEv(b, issue.key) - nEv(a, issue.key))[0] || st.org;
+      renderGeo(issue); return;
+    }
     const grouped = st.group === 'root';
     let items = grouped ? rootItems(issue) : flat.map((o) => ({ name: o, n: nEv(o, issue.key), u: nUnd(o, issue.key), d: 0, a: 0, rel: 0, kids: !!KIDS[o] }));
     items = items.map((o) => ({ ...o, sub: !o.n && !o.u, w: o.n || 0.6 }))
