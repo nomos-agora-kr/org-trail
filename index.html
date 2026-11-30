@@ -131,7 +131,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 .pf-sec{margin-top:18px;padding-top:12px;border-top:1px solid var(--line-soft);font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.4px}
 .tl-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}.tl-ctl{display:flex;gap:6px;flex-wrap:wrap}
 .lrow{display:flex;gap:10px;align-items:baseline;margin-top:8px;font-size:14px}.lk2{flex:none;font-size:12px;color:var(--mute);width:60px}
-.lv{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.lv i{font-style:normal;color:var(--mute)}
+.lv{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.lv i{font-style:normal;color:var(--mute)}.lsub{margin:0 4px}.lk2 .rt{margin:0}
 .lch{font-size:13px;padding:2px 10px;border-radius:999px;border:1px solid var(--line-strong);background:transparent;color:var(--strong)}
 button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.lch.off{color:var(--dim);border-style:dashed}.lch.me{background:rgba(var(--rgb),.16);border-color:var(--accent)}
 .ptl{list-style:none;margin:10px 0 0;padding:0 0 0 18px;border-left:1px solid var(--line)}
@@ -165,7 +165,7 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
 .bub .kid.all{opacity:.55;border-style:dashed}
 .bub.subonly{background:transparent;border:1.5px dashed rgba(var(--rgb),.6);color:var(--dim)}
 .bub .sublab{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;font-size:11px;line-height:1.3;white-space:nowrap;color:var(--dim);font-weight:400}
-.rt{display:inline-block;font-size:11px;line-height:1.4;padding:0 6px;border-radius:4px;border:1px solid var(--line-strong);color:var(--dim);vertical-align:1px;margin-right:4px;font-weight:400}.rt.a{border-style:dashed}
+.rt{display:inline-block;font-size:11px;line-height:1.4;padding:0 6px;border-radius:4px;border:1px solid var(--line-strong);color:var(--dim);vertical-align:1px;margin-right:4px;font-weight:400}.rt.a{border-style:dashed}.rt.u{border-color:rgba(127,216,191,.6);color:#9fe3cf}
 .rel{position:fixed;inset:0;z-index:50;background:rgba(10,12,16,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:24px;opacity:0;transition:opacity .16s}
 #field[hidden],#geo-field[hidden],.rel[hidden]{display:none}.rel.show{opacity:1}
 .rel-box{width:min(1180px,100%);height:min(900px,100%);display:flex;flex-direction:column;background:rgba(20,24,32,.88);border:1px solid rgba(255,255,255,.12);border-radius:16px;transform:scale(.97);transition:transform .16s;overflow:hidden}
@@ -189,9 +189,9 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
 .rel .lk{background:none;border:0;padding:0;color:var(--strong);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .rel-legend[hidden]{display:none}.rel-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);padding-top:8px}
 .rel-legend i{display:inline-block;vertical-align:middle;margin-right:5px}
-.rel-legend .ln{width:22px;border-top:1.5px solid var(--accent)}.rel-legend .ln.aff{border-top-style:dashed}
+.rel-legend .ln{width:22px;border-top:1.5px solid var(--accent)}.rel-legend .ln.aff{border-top-style:dashed}.rel-legend .ln.uni{border-top:1.5px dashed rgba(127,216,191,.8)}
 .rel-legend .ck{width:10px;height:10px;border-radius:50%;background:rgba(var(--rgb),.75)}.rel-legend .ck.z{background:transparent;border:1px dashed rgba(var(--rgb),.6)}.rel-legend .ck.m{width:7px;height:7px;background:transparent;border:1px solid var(--accent)}
-.rtree{display:block}.rtree .edge{fill:none;stroke:rgba(var(--rgb),.55);stroke-width:1.3}.rtree .edge.aff{stroke-dasharray:5 4}
+.rtree{display:block}.rtree .edge{fill:none;stroke:rgba(var(--rgb),.55);stroke-width:1.3}.rtree .edge.aff{stroke-dasharray:5 4}.rtree .edge.uni{stroke:rgba(127,216,191,.6);stroke-dasharray:9 3 2 3}
 .rtree .node{cursor:pointer;outline:none}.rtree .hit{fill:transparent;stroke:none}
 .rtree .dot{fill:rgba(var(--rgb),.75);stroke:var(--accent);stroke-width:1}
 .rtree .k-u .dot{fill:rgba(var(--rgb),.15);stroke-dasharray:3 2}.rtree .k-z .dot{fill:transparent;stroke:rgba(var(--rgb),.5);stroke-dasharray:3 2}.rtree .k-m .dot{fill:transparent}
@@ -289,7 +289,7 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
     <div class="rel-lwrap">
      <button type="button" class="btn" id="rel-switch" hidden style="margin-bottom:8px;min-height:36px"></button>
      <div class="rel-left hs" id="rel-left"></div>
-     <div class="rel-legend" id="rel-legend"><span><i class="ln"></i>직할 산하</span><span><i class="ln aff"></i>공식 가맹</span><span><i class="ck"></i>원 크기 = 본인 직접 횟수</span><span><i class="ck z"></i>이 사건 직접 기록 없음</span><span><i class="ck m"></i>연대체 명단 가입만</span></div>
+     <div class="rel-legend" id="rel-legend"><span><i class="ln"></i>직할 산하</span><span><i class="ln aff"></i>공식 가맹</span><span><i class="ln uni"></i>상설 연합 회원</span><span><i class="ck"></i>원 크기 = 본인 직접 횟수</span><span><i class="ck z"></i>이 사건 직접 기록 없음</span><span><i class="ck m"></i>연대체 명단 가입만</span></div>
     </div>
     <div class="rel-right hs" id="rel-right"></div>
     <section class="rel-rec" id="rel-rec" aria-label="단체 기록"></section>
@@ -314,7 +314,7 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
  <footer class="panel foot">
   <div class="foot-grid">
    <div><h3>수집 방식</h3>공개된 언론 기사와 단체 성명·보도자료에서 <b>단체명이 직접 언급된 활동</b>만 기록합니다. 개인은 기록하지 않습니다. 단, 단체 홈페이지·공공기관·공식 보도에 대외 공시된 대표자(위원장·당대표·회장 등)는 기준 시점과 출처를 병기해 단체 프로필에 예외 표기합니다. 근거 문장은 출처마다 짧게 발췌합니다.</div>
-   <div><h3>횟수 기준</h3>각 사건의 입장 기준 중 하나라도 해당하는 직접 활동(집회·기자회견·성명 등)만 셉니다. 연대체 참가단체 명단에 이름이 있는 경우는 '연대체 가입'으로 따로 표시하고 횟수에는 넣지 않습니다. 같은 단체가 같은 사건으로 같은 날 한 활동은 기사가 여러 개여도 1회입니다. 날짜를 일 단위로 확정하지 못한 기록은 따로 표시합니다. 첫 화면에는 상위 조직이 없는 최상위 단체를 표시하며, 단체를 선택하면 직할 산하 조직(실선)과 공식 가맹 조직(점선)의 관계도를 확인할 수 있습니다. 상위·하위 및 공식 가맹 관계는 이름과 공식 자료로 확인된 경우만 연결하였으며, 하위·가맹 조직의 활동은 상위 단체 횟수에 합산하지 않습니다.</div>
+   <div><h3>횟수 기준</h3>각 사건의 입장 기준 중 하나라도 해당하는 직접 활동(집회·기자회견·성명 등)만 셉니다. 연대체 참가단체 명단에 이름이 있는 경우는 '연대체 가입'으로 따로 표시하고 횟수에는 넣지 않습니다. 같은 단체가 같은 사건으로 같은 날 한 활동은 기사가 여러 개여도 1회입니다. 날짜를 일 단위로 확정하지 못한 기록은 따로 표시합니다. 첫 화면에는 상위 조직이 없는 최상위 단체를 표시하며, 단체를 선택하면 직할 산하(실선)·공식 가맹(점선)·상설 연합 회원(청록 점선) 관계도를 확인할 수 있습니다. 전신·후신·개명·합당·분화 같은 조직 계보는 단체 프로필에 표시합니다. 이 관계들은 이름과 공식 자료로 확인된 경우만 연결하였으며, 어떤 관계든 하위·회원·전신 단체의 활동은 상위·연합·후신 단체 횟수에 합산하지 않습니다.</div>
    <div><h3>한계</h3><span id="foot-note"></span> 언론 보도가 많은 단체일수록 기록이 많이 잡힐 수 있으며, '기록 없음'은 참여하지 않았다는 뜻이 아니라 수집한 자료에서 찾지 못했다는 뜻입니다. 지역별 보기는 소재지 조사 결과(2026-11-30, 근거 URL은 확인된 경우만 표시)를 우선 쓰고, 조사되지 않은 단체는 단체명에 들어 있는 지명으로 자동 분류한 것이라 실제 활동 지역과 다를 수 있습니다. 지도: 통계청 센서스용 행정구역 경계(2018, southkorea-maps 가공).</div>
   </div>
  </footer>
