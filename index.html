@@ -157,7 +157,7 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
 .cf-note{margin:6px 0 0;font-size:13px;color:var(--mute);line-height:1.55}
 #cf-anim[hidden],#cf-sankey[hidden],#cf-matrix[hidden],#sk-list[hidden]{display:none}
 .sk-wrap{overflow-x:auto;margin-top:10px;border:1px solid var(--line);border-radius:12px}
-.sk-wrap svg{display:block}.sk-rib{cursor:pointer;transition:fill-opacity .15s}.sk-rib:hover,.sk-rib.on{fill-opacity:.6}
+.sk-wrap svg{display:block;width:100%;height:auto}.sk-sw{cursor:pointer}.sk-sw:hover{fill:var(--strong)}.sk-node{cursor:pointer}#sk-base{max-width:100%}.sk-rib{cursor:pointer;transition:fill-opacity .15s}.sk-rib:hover,.sk-rib.on{fill-opacity:.6}
 .sk-tip{position:fixed;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--text);z-index:50}
 #sk-list{margin-top:10px}#sk-list h4{margin:0 0 6px;font-size:15px;color:var(--strong)}
 .mx-wrap{overflow:auto;max-height:640px;margin-top:6px;border:1px solid var(--line);border-radius:12px}
@@ -308,9 +308,13 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
    <p class="cf-note">점 하나가 단체 하나입니다. 사건이 열리면 참여 단체가 연대체 원으로 모이며, 이전 사건 이력이 있는 단체는 강조색으로 표시됩니다.<br>점을 누르면 단체 프로필과 20년 궤적을, 원을 누르면 연대체 구성을 볼 수 있습니다.</p>
   </div>
   <div id="cf-sankey" hidden>
-   <div class="cf-ctl" style="margin-top:10px"><span class="muted" style="font-size:13px">최소 연결 수</span><div class="seg sm" id="sk-min" role="group" aria-label="최소 연결 수"><button type="button" data-min="5" aria-pressed="true">5곳</button><button type="button" data-min="10" aria-pressed="false">10곳</button><button type="button" data-min="20" aria-pressed="false">20곳</button></div></div>
-   <div class="sk-wrap hs" id="sk-wrap"></div>
-   <p class="cf-note">막대 높이는 사건별 참여 단체 수, 띠 굵기는 그 사건 다음으로 참여한 사건이 이 사건인 단체 수입니다. 단체마다 바로 다음 참여 사건 한 곳으로만 이어서 셉니다. 띠를 누르면 해당 단체 목록이 나옵니다.</p>
+   <div class="actl" style="margin-top:10px">
+    <label class="sr-only" for="sk-base">기준 사건</label><select id="sk-base"></select>
+    <div class="seg sm" id="sk-sort" role="group" aria-label="정렬"><button type="button" data-s="cnt" aria-pressed="true">공통 단체 많은 순</button><button type="button" data-s="year" aria-pressed="false">연도순</button></div>
+    <div class="seg sm" id="sk-min" role="group" aria-label="최소 공통 단체 수"><button type="button" data-min="1" aria-pressed="false">전체</button><button type="button" data-min="5" aria-pressed="true">5곳 이상</button><button type="button" data-min="10" aria-pressed="false">10곳 이상</button><button type="button" data-min="20" aria-pressed="false">20곳 이상</button></div>
+   </div>
+   <div class="sk-wrap" id="sk-wrap"></div>
+   <p class="cf-note">기준 사건을 선택하면 다른 사건과 함께 참여한 공통 단체 규모가 많은 순서대로 펼쳐집니다. 띠를 누르면 공통 참여 단체 목록을 볼 수 있습니다. 오른쪽 ⇄를 누르면 그 사건을 기준으로 바꿉니다.</p>
    <div id="sk-list" hidden></div>
   </div>
   <div id="cf-matrix" hidden>

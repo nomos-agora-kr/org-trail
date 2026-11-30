@@ -192,7 +192,7 @@
   const orgIss = () => { if (ORGISS) return ORGISS; ORGISS = {}; const ord = ORDI(), rank = {}; ord.forEach((i, n) => { rank[i.key] = n; });
     Object.keys(EV).concat(Object.keys(UND), Object.keys(MEM)).forEach((k) => { const [o, ik] = k.split('\u0000'); (ORGISS[o] ||= new Set()).add(ik); });
     Object.keys(ORGISS).forEach((o) => { ORGISS[o] = [...ORGISS[o]].sort((a, b) => rank[a] - rank[b]); }); return ORGISS; };
-  const CF = { tab: 'anim', min: 5, sk: null, mxOrd: 'year', mxN: 50, mxQ: '', mxReg: '' };
+  const CF = { tab: 'anim', min: 5, base: null, sort: 'cnt', mxOrd: 'year', mxN: 50, mxQ: '', mxReg: '' };
   function cfTab(t) {
     CF.tab = t;
     document.querySelectorAll('#cf-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cf === t)));
@@ -203,51 +203,60 @@
   function bindCF() {
     document.querySelectorAll('#cf-tabs button').forEach((b) => b.addEventListener('click', () => cfTab(b.dataset.cf)));
     document.querySelectorAll('#sk-min button').forEach((b) => b.addEventListener('click', () => { CF.min = +b.dataset.min; document.querySelectorAll('#sk-min button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawSankey(); }));
+    document.querySelectorAll('#sk-sort button').forEach((b) => b.addEventListener('click', () => { CF.sort = b.dataset.s; document.querySelectorAll('#sk-sort button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawSankey(); }));
+    $('sk-base').addEventListener('change', () => { CF.base = $('sk-base').value; drawSankey(); });
     document.querySelectorAll('#mx-ord button').forEach((b) => b.addEventListener('click', () => { CF.mxOrd = b.dataset.o; document.querySelectorAll('#mx-ord button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawMatrix(); }));
     $('mx-q').addEventListener('input', () => { CF.mxQ = $('mx-q').value.trim(); CF.mxN = 50; drawMatrix(); });
     $('mx-reg').addEventListener('change', () => { CF.mxReg = $('mx-reg').value; CF.mxN = 50; drawMatrix(); });
     $('mx-more').addEventListener('click', () => { CF.mxN += 50; drawMatrix(); });
     let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (CF.tab === 'sankey') drawSankey(); }, 200); });
   }
-  // 흐름도: 단체마다 '직전 참여 사건 → 다음 참여 사건'만 1씩 센다
-  function skData() {
-    if (CF.sk) return CF.sk;
-    const ord = ORDI(), idx = {}, cnt = {}, flows = {};
-    ord.forEach((i, n) => { idx[i.key] = n; cnt[i.key] = orgsIn(i.key).length; });
-    Object.entries(orgIss()).forEach(([o, l]) => { for (let n = 1; n < l.length; n++) { const k = l[n - 1] + '>' + l[n]; (flows[k] ||= []).push(o); } });
-    return (CF.sk = { ord, idx, cnt, flows });
-  }
+  // 흐름도: 기준 사건 A와 각 사건 B에 모두 기록이 있는 단체(A ∩ B) 수
   function drawSankey() {
-    const { ord, idx, cnt, flows } = skData(), N = ord.length, box = $('sk-wrap');
-    const Wc = Math.max(box.clientWidth || 900, N * 64), H = 520, pad = 30, bw = 12, colW = (Wc - pad * 2 - bw) / (N - 1);
-    const top = 40, maxH = 330, k = maxH / Math.max(...ord.map((i) => cnt[i.key])), cy = top + maxH / 2;
-    const X = (i) => pad + idx[i] * colW, bh = (ik) => Math.max(3, cnt[ik] * k);
-    const shown = Object.entries(flows).filter(([, l]) => l.length >= CF.min).map(([key, l]) => { const [a, b] = key.split('>'); return { a, b, l, key }; });
-    const outO = {}, inO = {};
-    shown.slice().sort((p, q) => idx[p.b] - idx[q.b]).forEach((f) => { f.y0 = cy - bh(f.a) / 2 + (outO[f.a] || 0); outO[f.a] = (outO[f.a] || 0) + f.l.length * k; });
-    shown.slice().sort((p, q) => idx[p.a] - idx[q.a]).forEach((f) => { f.y1 = cy - bh(f.b) / 2 + (inO[f.b] || 0); inO[f.b] = (inO[f.b] || 0) + f.l.length * k; });
-    const rib = (f) => { const w = f.l.length * k, x0 = X(f.a) + bw, x1 = X(f.b), m = (x0 + x1) / 2;
-      return `M${x0},${f.y0}C${m},${f.y0} ${m},${f.y1} ${x1},${f.y1}L${x1},${f.y1 + w}C${m},${f.y1 + w} ${m},${f.y0 + w} ${x0},${f.y0 + w}Z`; };
-    const lab = (i) => `${i.start} ${i.short}`;
-    let h = `<svg width="${Wc}" height="${H}" viewBox="0 0 ${Wc} ${H}" role="img" aria-label="사건 사이 단체 이동 흐름도">`;
-    h += shown.sort((p, q) => q.l.length - p.l.length).map((f) => `<path class="sk-rib" data-f="${esc(f.key)}" d="${rib(f)}" fill="var(--accent)" fill-opacity=".22"></path>`).join('');
-    h += ord.map((i) => { const x = X(i.key), y = cy - bh(i.key) / 2;
-      return `<rect x="${x}" y="${y}" width="${bw}" height="${bh(i.key)}" rx="2" fill="var(--strong)" fill-opacity=".85"><title>${esc(lab(i))} · 참여 단체 ${cnt[i.key].toLocaleString('ko-KR')}곳</title></rect>` +
-        `<text x="${x + bw / 2}" y="${y - 6}" text-anchor="middle" font-size="11" fill="var(--mute)">${cnt[i.key].toLocaleString('ko-KR')}</text>` +
-        `<text transform="translate(${x + bw / 2},${top + maxH + 16}) rotate(40)" font-size="12" fill="var(--text)">${esc(i.short)} <tspan fill="var(--mute)" font-size="11">${i.start}</tspan></text>`; }).join('');
+    const ord = ORDI(), sets = {}; ord.forEach((i) => { sets[i.key] = new Set(orgsIn(i.key)); });
+    const sel = $('sk-base');
+    if (!CF.base || !sets[CF.base] || !sets[CF.base].size) CF.base = ord.slice().sort((a, b) => sets[b.key].size - sets[a.key].size)[0].key;
+    sel.innerHTML = ord.filter((i) => sets[i.key].size).map((i) => `<option value="${i.key}"${i.key === CF.base ? ' selected' : ''}>기준 사건: ${esc(i.short)} ${i.start} · ${sets[i.key].size.toLocaleString('ko-KR')}곳</option>`).join('');
+    const A = ISSUE[CF.base], SA = sets[A.key], NA = SA.size;
+    let nodes = ord.filter((i) => i.key !== A.key).map((i) => { const l = [...sets[i.key]].filter((o) => SA.has(o)); return { i, l, c: l.length, pct: Math.round(l.length / NA * 100) }; })
+      .filter((n) => n.c >= CF.min && n.c > 0);
+    nodes.sort(CF.sort === 'year' ? (a, b) => ord.indexOf(a.i) - ord.indexOf(b.i) : (a, b) => b.c - a.c || ord.indexOf(a.i) - ord.indexOf(b.i));
+    const box = $('sk-wrap'), Wc = Math.max(340, box.clientWidth || 900), mob = Wc < 640;
+    const fs = mob ? 11 : 13, minH = mob ? 28 : 16, gap = mob ? 8 : 10, top = 34, bw = mob ? 14 : 20;
+    const xL = mob ? 8 : 24, xR = Math.round(Wc * (mob ? 0.42 : 0.5)), labX = xR + bw + 8;
+    const total = nodes.reduce((a, n) => a + n.c, 0) || 1, avail = Math.max(260, nodes.length * (minH + gap) + 80);
+    const k = Math.max(0.05, (avail - nodes.length * gap) / total);
+    let y = top; nodes.forEach((n) => { n.h = Math.max(minH, n.c * k); n.y = y; y += n.h + gap; });
+    const H = Math.max(y + 10, 300), barH = H - top - 10, kL = barH / total;
+    let ly = top; nodes.forEach((n) => { n.ly = ly; n.lh = n.c * kL; ly += n.lh; });
+    const hue = (p) => (0.18 + Math.min(1, p / 60) * 0.45).toFixed(2);
+    const short = (t, m) => (t.length > m ? t.slice(0, m - 1) + '…' : t);
+    let h = `<svg viewBox="0 0 ${Wc} ${H}" role="img" aria-label="${esc(A.short)} 기준 공통 참여 단체 흐름도">`;
+    h += nodes.map((n, ix) => { const x0 = xL + bw, x1 = xR, m = (x0 + x1) / 2, a0 = n.ly, a1 = n.ly + n.lh, b0 = n.y, b1 = n.y + n.h;
+      return `<path class="sk-rib" data-ix="${ix}" d="M${x0},${a0}C${m},${a0} ${m},${b0} ${x1},${b0}L${x1},${b1}C${m},${b1} ${m},${a1} ${x0},${a1}Z" fill="var(--accent)" fill-opacity="${hue(n.pct)}"></path>`; }).join('');
+    h += `<rect x="${xL}" y="${top}" width="${bw}" height="${barH}" rx="3" fill="var(--strong)" fill-opacity=".9"/>`;
+    h += `<text x="${xL}" y="${top - 12}" font-size="${fs + 2}" font-weight="700" fill="var(--strong)">${esc(A.short)} ${A.start} · 전체 ${NA.toLocaleString('ko-KR')}곳</text>`;
+    h += nodes.map((n, ix) => { const cy = n.y + n.h / 2, nm = `${n.i.short} ${n.i.start}`, cnt = `공통 ${n.c.toLocaleString('ko-KR')}곳 (기준 대비 ${n.pct}%)`;
+      const lab = mob ? `<text x="${labX}" y="${cy - 2}" font-size="${fs}" fill="var(--text)">${esc(short(nm, 14))}</text><text x="${labX}" y="${cy + fs}" font-size="${fs - 1}" fill="var(--mute)">${esc(cnt)}</text>`
+        : `<text x="${labX}" y="${cy + 4}" font-size="${fs}" fill="var(--text)">${esc(nm)} <tspan fill="var(--mute)">· ${esc(cnt)}</tspan></text>`;
+      return `<g class="sk-node" data-ix="${ix}"><rect x="${xR}" y="${n.y}" width="${bw}" height="${n.h}" rx="2" fill="var(--strong)" fill-opacity=".75"/>${lab}</g>` +
+        `<text class="sk-sw" data-k="${n.i.key}" x="${Wc - 6}" y="${cy + 5}" text-anchor="end" font-size="${fs + 3}" fill="var(--accent)" role="button" aria-label="${esc(n.i.short)}을 기준으로 전환"><title>이 사건을 기준으로 전환</title>⇄</text>`; }).join('');
+    if (!nodes.length) h += `<text x="${xR}" y="${top + 40}" font-size="${fs}" fill="var(--mute)">조건에 맞는 공통 참여 사건이 없습니다.</text>`;
     h += '</svg>';
-    box.innerHTML = h;
+    box.innerHTML = h; $('sk-list').hidden = true;
     let tip = document.querySelector('.sk-tip'); if (!tip) { tip = document.createElement('div'); tip.className = 'sk-tip'; tip.hidden = true; document.body.appendChild(tip); }
-    box.querySelectorAll('.sk-rib').forEach((p) => {
-      const [a, b] = p.dataset.f.split('>'), l = flows[p.dataset.f], txt = `${ISSUE[a].start} ${ISSUE[a].short} → ${ISSUE[b].start} ${ISSUE[b].short} · 이어서 참여 ${l.length.toLocaleString('ko-KR')}곳`;
-      p.addEventListener('mousemove', (e) => { tip.hidden = false; tip.textContent = txt; tip.style.left = Math.min(innerWidth - 300, e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
-      p.addEventListener('mouseleave', () => { tip.hidden = true; });
-      p.addEventListener('click', () => { box.querySelectorAll('.sk-rib.on').forEach((x) => x.classList.remove('on')); p.classList.add('on');
-        const L = $('sk-list'); L.hidden = false;
-        L.innerHTML = `<h4>${esc(txt)}</h4><ul class="olist">${l.slice().sort((x, y) => x.localeCompare(y, 'ko')).map((o) => `<li><button type="button" class="oi" data-o="${esc(o)}"><span class="od" aria-hidden="true">·</span><span class="on">${esc(o)}</span></button></li>`).join('')}</ul>`;
-        L.querySelectorAll('.oi').forEach((x) => x.addEventListener('click', () => openOrg(x.dataset.o, ISSUE[b])));
-        L.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
-    });
+    const show = (n) => { box.querySelectorAll('.sk-rib').forEach((x) => x.classList.toggle('on', +x.dataset.ix === nodes.indexOf(n)));
+      const L = $('sk-list'); L.hidden = false;
+      L.innerHTML = `<h4>${esc(A.short)} ${A.start} ∩ ${esc(n.i.short)} ${n.i.start} · 공통 참여 ${n.c.toLocaleString('ko-KR')}곳 <button type="button" class="lk" data-sw="${n.i.key}" style="font-size:13px;margin-left:8px">⇄ ${esc(n.i.short)} 기준으로 보기</button></h4><ul class="olist">${n.l.slice().sort((x, y2) => x.localeCompare(y2, 'ko')).map((o) => `<li><button type="button" class="oi" data-o="${esc(o)}"><span class="od" aria-hidden="true">·</span><span class="on">${esc(o)}</span></button></li>`).join('')}</ul>`;
+      L.querySelectorAll('.oi').forEach((x) => x.addEventListener('click', () => openOrg(x.dataset.o, n.i)));
+      L.querySelector('[data-sw]').addEventListener('click', () => { CF.base = n.i.key; drawSankey(); $('cf-sec').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      L.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+    box.querySelectorAll('.sk-rib,.sk-node').forEach((el) => { const n = nodes[+el.dataset.ix], txt = `${A.short} ${A.start} ∩ ${n.i.short} ${n.i.start} · 공통 참여 ${n.c.toLocaleString('ko-KR')}곳 (기준 대비 ${n.pct}%)`;
+      el.addEventListener('mousemove', (e) => { tip.hidden = false; tip.textContent = txt; tip.style.left = Math.min(innerWidth - 320, e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
+      el.addEventListener('mouseleave', () => { tip.hidden = true; });
+      el.addEventListener('click', () => show(n));
+      el.addEventListener('dblclick', () => { CF.base = n.i.key; drawSankey(); }); });
+    box.querySelectorAll('.sk-sw').forEach((el) => el.addEventListener('click', () => { tip.hidden = true; CF.base = el.dataset.k; drawSankey(); }));
   }
   // 참여 표: 사건 × 단체
   function simOrder() {
