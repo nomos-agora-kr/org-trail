@@ -247,6 +247,30 @@
     });
   }
 
+  // 단체명 줄바꿈 후보: 지역·수식어 뒤, 조직 단위 앞 (그 외 글자 중간에서는 끊지 않음)
+  const PRE = ['국가보안법','전국','한국','서울','부산','대구','인천','광주','대전','울산','세종','경기','강원','충북','충남','전북','전남','경북','경남','제주','광전','대경','부경','중부','남부','북부','서부','동부','민주화','민주','민족','자주','통일','평화','진보','참교육','노후','청년','여성','건강권','6·15','4·16','5·18','남북'];
+  const SUF = ['기념사업회','계승사업회','사업회','연구소','연구회','연구원','연합회','총연합','총연맹','연맹','연합','연대','위원회','협의회','운동본부','본부','운동','공동행동','국민행동','비상행동','부산행동','행동','노동조합','노조','센터','단체','모임','동지회','여성회','농민회','시민회의','회의','네트워크','협회','재단','유니온','동아리','언론','역사문화','교류','희망','실현','보건의료','추모','시민','국민','변호사','교사','학부모회'];
+  const esr = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const RE_PRE = new RegExp('(' + PRE.sort((a, b) => b.length - a.length).map(esr).join('|') + ')', 'g');
+  const RE_SUF = new RegExp('(' + SUF.sort((a, b) => b.length - a.length).map(esr).join('|') + ')', 'g');
+  const RE_WI = /(을|를)?위한/g;
+  const softBreak = (name) => name.split(' ').map((w) => {
+    if (w.length <= 4) return w;
+    const cut = new Set();
+    for (const re of [RE_PRE, RE_WI]) { re.lastIndex = 0; let m; while ((m = re.exec(w))) cut.add(m.index + m[0].length); }
+    RE_SUF.lastIndex = 0; let m;
+    while ((m = RE_SUF.exec(w))) cut.add(m.index);
+    let ok = [...cut].filter((i) => i >= 2 && i <= w.length - 2).sort((a, b) => a - b);
+    // 한 글자 조각이 생기면 그 앞의 끊는 자리를 없애 앞 조각에 붙임
+    for (let k = 0; k < ok.length; k++) {
+      const next = k + 1 < ok.length ? ok[k + 1] : w.length;
+      if (next - ok[k] < 2) { ok.splice(k, 1); k--; }
+    }
+    let out = '', last = 0;
+    ok.forEach((i) => { out += w.slice(last, i) + '​'; last = i; });
+    return out + w.slice(last);
+  }).join(' ');
+
   function renderField(issue) {
     $('issue-over').textContent = `${SECTIONS[st.sec].title} · ${issue.period}`;
     $('issue-name').textContent = issue.name;
@@ -288,7 +312,7 @@
       const W = 1000, d = p.r * 2;
       const fs = (Math.max(1.05, Math.min(1.7, p.r / 38)) * (mobile() ? 1.9 : 1)).toFixed(2);
       const subTxt = [p.d ? `산하 ${p.d}` : '', p.a ? `가맹 ${p.a}` : ''].filter(Boolean).join(' · ');
-      const label = p.r >= (mobile() ? 40 : 30) ? `${p.name}\n${p.n ? p.n + '회' : p.sub && grouped ? subTxt : '날짜 미확인'}` : '';
+      const label = p.r >= (mobile() ? 40 : 30) ? `${softBreak(p.name)}\n${p.n ? p.n + '회' : p.sub && grouped ? subTxt : '날짜 미확인'}` : '';
       const title = `${p.name} · ${p.n ? '본체 ' + p.n + '회' : '본체 직접 기록 없음'}${p.u ? ' · 날짜 미확인 ' + p.u + '건' : ''}${subTxt ? ' · ' + subTxt : ''}${p.kids ? ` · 이 사건 관련 하위·가맹 ${p.rel}곳 / 전체 등록 ${subtree(p.name).length}곳 · 누르면 관계도` : ''}`;
       const cls = 'bub' + (p.sub ? (grouped && (p.d || p.a) ? ' subonly' : ' undated') : '');
       const on = grouped ? rootOf(st.org || '') === p.name : p.name === st.org;
@@ -350,33 +374,41 @@
     if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     drawPanel();
   }
+  const _cv = document.createElement('canvas').getContext('2d');
+  const textW = (t, px) => { _cv.font = `${px || 13}px Inter, 'Noto Sans KR', sans-serif`; return Math.ceil(_cv.measureText(t).width); };
   function svgTree(root, keep, ik) {
-    const RH = 30, CW = 190, PADX = 24, PADY = 26;
+    // 모든 이름은 점 오른쪽에 두고, 하위 줄기는 이름이 끝난 뒤에서 시작 → 이름과 선·형제 이름이 겹치지 않음
+    const RH = 30, PADX = 20, PADY = 22, GAP = 56;
     const kids = (o) => (KIDS[o] || []).filter((c) => keep.has(c));
-    let leaf = 0, maxD = 0; const pos = {};
-    const place = (o, d) => {
-      maxD = Math.max(maxD, d);
-      const ks = kids(o);
-      if (!ks.length) pos[o] = { x: PADX + d * CW, y: PADY + (leaf++) * RH };
-      else { ks.forEach((c) => place(c, d + 1)); pos[o] = { x: PADX + d * CW, y: (pos[ks[0]].y + pos[ks[ks.length - 1]].y) / 2 }; }
-    };
-    place(root, 0);
-    const W = PADX + maxD * CW + 260, H = PADY * 2 + Math.max(0, leaf - 1) * RH;
     const rad = (o) => { const n = nEv(o, ik); return n ? Math.min(16, 5 + 3.2 * Math.sqrt(n)) : nUnd(o, ik) ? 6 : isMem(o, ik) ? 3.5 : 7; };
+    const lab = (o) => (o === root ? o : shortName(o)) + (nEv(o, ik) ? ` · ${nEv(o, ik)}회` : '');
+    const depth = {}, colW = [];
+    const walk = (o, d) => { depth[o] = d; const ks = kids(o); if (ks.length) colW[d] = Math.max(colW[d] || 0, rad(o) + 7 + textW(lab(o)) + GAP); ks.forEach((c) => walk(c, d + 1)); };
+    walk(root, 0);
+    const colX = [PADX + 16]; for (let d = 1; d <= colW.length; d++) colX[d] = colX[d - 1] + Math.max(120, colW[d - 1] || 0);
+    let leaf = 0; const pos = {};
+    const place = (o) => {
+      const ks = kids(o), d = depth[o];
+      if (!ks.length) pos[o] = { x: colX[d], y: PADY + (leaf++) * RH };
+      else { ks.forEach(place); pos[o] = { x: colX[d], y: (pos[ks[0]].y + pos[ks[ks.length - 1]].y) / 2 }; }
+    };
+    place(root);
+    let W = 0; Object.keys(pos).forEach((o) => { W = Math.max(W, pos[o].x + rad(o) + 7 + textW(lab(o)) + PADX); });
+    const H = PADY * 2 + Math.max(0, leaf - 1) * RH;
     let s = `<svg class="rtree" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(root)} 관계도">`;
     Object.keys(pos).forEach((o) => {
       if (o === root) return;
-      const p = pos[PAR[o]], c = pos[o], mx = (p.x + c.x) / 2;
-      s += `<path d="M${p.x} ${p.y} C${mx} ${p.y} ${mx} ${c.y} ${c.x} ${c.y}" class="edge${REL[o] && REL[o].t === 'a' ? ' aff' : ''}"/>`;
+      const P = PAR[o], p = pos[P], c = pos[o];
+      const sx = p.x + rad(P) + 7 + textW(lab(P)) + 8, ex = c.x - rad(o) - 2, mx = (sx + ex) / 2;
+      s += `<path d="M${p.x + rad(P) + 7 + textW(lab(P)) + 2} ${p.y} H${sx} C${mx} ${p.y} ${mx} ${c.y} ${ex} ${c.y}" class="edge${REL[o] && REL[o].t === 'a' ? ' aff' : ''}"/>`;
     });
     Object.keys(pos).forEach((o) => {
-      const { x, y } = pos[o], r = rad(o), n = nEv(o, ik), leafy = !kids(o).length;
+      const { x, y } = pos[o], r = rad(o), n = nEv(o, ik);
       const kind = n ? 'n' : nUnd(o, ik) ? 'u' : isMem(o, ik) ? 'm' : 'z';
-      const lab = o === root ? o : shortName(o);
       const tip = `${o} · ${n ? n + '회' : kind === 'u' ? '날짜 미확인 기록' : kind === 'm' ? '연대체 명단 가입만' : '이 사건 직접 기록 없음'}`;
       s += `<g class="node k-${kind}${o === M.sel ? ' sel' : ''}" data-n="${esc(o)}" tabindex="0" role="button" aria-label="${esc(tip)}"><title>${esc(tip)}</title>` +
-        `<circle cx="${x}" cy="${y}" r="${Math.max(r, 12)}" class="hit"/><circle cx="${x}" cy="${y}" r="${r}" class="dot"/>` +
-        (leafy ? `<text x="${x + r + 7}" y="${y + 4.5}">${esc(lab)}${n ? ` · ${n}회` : ''}</text>` : `<text x="${x}" y="${y - r - 7}" text-anchor="${o === root ? 'start' : 'middle'}">${esc(lab)}${n ? ` · ${n}회` : ''}</text>`) + '</g>';
+        `<rect x="${x - 12}" y="${y - 13}" width="${r + 19 + textW(lab(o))}" height="26" class="hit"/><circle cx="${x}" cy="${y}" r="${r}" class="dot"/>` +
+        `<text x="${x + r + 7}" y="${y + 4.5}">${esc(lab(o))}</text></g>`;
     });
     return s + '</svg>';
   }
