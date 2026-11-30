@@ -146,6 +146,13 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
 .ib:hover{border-color:var(--accent);color:var(--accent)}
 .olist{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:28px}
 .olist li{break-inside:avoid}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.comp{margin:8px 0 0;font-size:14px;color:var(--mute);line-height:1.5}.comp b{color:var(--text);font-weight:600}
+.alist[hidden],#list-view[hidden]{display:none}.alist{margin:14px 0 6px}
+.actl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.actl input,.actl select{min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;font-size:14px}
+.actl input{flex:1 1 220px;min-width:0}.actl select{max-width:100%}
+.alist .empty{padding:18px 0;color:var(--mute)}
 .olist.run li{animation:glIn .16s ease-out backwards;animation-delay:var(--i,0ms)}
 .oi{display:flex;align-items:baseline;gap:6px;width:100%;min-height:32px;padding:4px 2px;border:0;background:transparent;text-align:left;color:var(--text);font-size:14px;line-height:1.35}
 .oi:hover,.oi:focus-visible{color:var(--accent)}.oi[aria-pressed=true]{color:var(--accent);font-weight:700}
@@ -257,11 +264,21 @@ button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.l
    <div><span class="over" id="issue-over"></span><span id="issue-name" style="font-size:22px;font-weight:700;color:var(--strong)"></span></div>
    <div class="muted" style="font-size:14px">집계 기준: <span id="issue-rule"></span></div>
   </div>
+  <p class="comp" id="issue-comp"></p>
   <div class="seg" id="group-seg" role="group" aria-label="원 표시 방식" style="width:max-content;margin-top:12px">
-   <button type="button" data-g="root">최상위 조직별 보기</button><button type="button" data-g="region">지역별 보기</button><button type="button" data-g="all">전체 단체 펼쳐보기</button>
+   <button type="button" data-g="root">최상위 조직별 보기</button><button type="button" data-g="region">지역별 보기</button><button type="button" data-g="all">전체 명단</button>
   </div>
   <div class="field" id="field"></div>
   <div id="geo-field" hidden></div>
+  <div class="alist" id="list-view" hidden>
+   <div class="actl">
+    <label class="sr-only" for="lq">명단에서 단체 찾기</label><input id="lq" type="search" placeholder="명단에서 단체 이름 찾기" autocomplete="off">
+    <label class="sr-only" for="lreg">지역</label><select id="lreg"></select>
+    <label class="sr-only" for="lmode">참여 방식</label><select id="lmode"></select>
+    <span class="muted" id="lcnt" aria-live="polite"></span>
+   </div>
+   <ul class="olist" id="alist"></ul>
+  </div>
   <div class="muted" style="font-size:13px" id="field-legend"></div>
   <details class="members" id="others-box">
    <summary><span id="others-title"></span></summary>

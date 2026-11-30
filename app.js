@@ -123,14 +123,64 @@
     const streamList = (box, list) => box.addEventListener('toggle', () => {
       const l = list; l.classList.remove('run');
       if (!box.open || REDUCED) return;
-      // 한 행씩 위에서 아래로 (같은 행은 거의 동시에, 왼쪽부터 살짝 차이)
-      const cols = Math.max(1, getComputedStyle(l).gridTemplateColumns.split(' ').length), items = l.children;
-      const rows = Math.ceil(items.length / cols), step = Math.min(45, 1500 / Math.max(1, rows));
-      [...items].forEach((li, i) => li.style.setProperty('--i', `${Math.round(Math.floor(i / cols) * step + (i % cols) * 12)}ms`));
-      void l.offsetWidth; l.classList.add('run');
+      runStream(l);
     });
     streamList($('others-box'), $('others'));
     streamList($('members-box'), $('members'));
+  }
+
+  // 한 행씩 위에서 아래로 차례로 나타나기
+  function runStream(l) {
+    l.classList.remove('run'); if (REDUCED) return;
+    const cols = Math.max(1, getComputedStyle(l).gridTemplateColumns.split(' ').length), items = l.children;
+    const rows = Math.ceil(items.length / cols), step = Math.min(45, 1500 / Math.max(1, rows));
+    [...items].forEach((li, i) => li.style.setProperty('--i', `${Math.round(Math.floor(i / cols) * step + (i % cols) * 12)}ms`));
+    void l.offsetWidth; l.classList.add('run');
+  }
+  // 사건별 참여 구성: 연대체 명단별 · 직접 활동 · 아카이브 기증
+  function composition(ik) {
+    const flat = orgsIn(ik), co = {}, dir = new Set(), arch = new Set();
+    flat.forEach((o) => {
+      if (nEv(o, ik) + nUnd(o, ik)) dir.add(o);
+      (MEM[o + '\u0000' + ik] || []).forEach((r) => { if (r.type === '연대체 가입') (co[r.coalition] ||= new Set()).add(o); else arch.add(o); });
+    });
+    const cos = Object.entries(co).map(([c, s]) => [c, s.size]).sort((a, b) => b[1] - a[1]);
+    const inCo = new Set(Object.values(co).flatMap((s) => [...s]));
+    return { flat, cos, co, dir, arch, overlap: [...dir].filter((o) => inCo.has(o)).length };
+  }
+  function compLine(ik) {
+    const c = composition(ik), f = (n) => n.toLocaleString('ko-KR');
+    const parts = c.cos.slice(0, 3).map(([n, k]) => `${esc(n)} 명단 ${f(k)}곳`);
+    if (c.cos.length > 3) parts.push(`그 밖의 연대체 ${c.cos.length - 3}곳 명단 ${f(c.cos.slice(3).reduce((a, x) => a + x[1], 0))}곳`);
+    if (c.dir.size) parts.push(`직접 활동 ${f(c.dir.size)}곳`);
+    if (c.arch.size) parts.push(`아카이브 기증 명단 ${f(c.arch.size)}곳`);
+    return `<b>참여 단체 ${f(c.flat.length)}곳</b> = ${parts.join(' · ')}${c.overlap ? ` <span>(직접 활동과 명단에 함께 있는 단체 ${f(c.overlap)}곳)</span>` : ''}`;
+  }
+  const LV = { ik: '', q: '', reg: '', mode: '' };
+  function renderList(issue) {
+    const ik = issue.key, c = composition(ik);
+    if (LV.ik !== ik) { LV.ik = ik; LV.q = ''; LV.reg = ''; LV.mode = ''; $('lq').value = ''; }
+    const regs = {}; c.flat.forEach((o) => { const r = regionOf(o); regs[r] = (regs[r] || 0) + 1; });
+    const order = Object.keys(regs).sort((a, b) => (EXTRA.includes(a) - EXTRA.includes(b)) || regs[b] - regs[a]);
+    $('lreg').innerHTML = `<option value="">모든 지역 (${c.flat.length})</option>` + order.map((r) => `<option value="${esc(r)}"${r === LV.reg ? ' selected' : ''}>${esc(r)} (${regs[r]})</option>`).join('');
+    const modes = [['', `모든 참여 방식 (${c.flat.length})`]];
+    if (c.dir.size) modes.push(['d', `직접 활동 (${c.dir.size})`]);
+    c.cos.forEach(([n, k]) => modes.push(['c:' + n, `${n} 명단 (${k})`]));
+    if (c.arch.size) modes.push(['a', `아카이브 기증 명단 (${c.arch.size})`]);
+    $('lmode').innerHTML = modes.map(([v, t]) => `<option value="${esc(v)}"${v === LV.mode ? ' selected' : ''}>${esc(t)}</option>`).join('');
+    drawList(issue, c, true);
+  }
+  function drawList(issue, c, anim) {
+    const ik = issue.key, q = LV.q.replace(/\s+/g, '');
+    const ok = (o) => (!LV.reg || regionOf(o) === LV.reg)
+      && (!LV.mode || (LV.mode === 'd' ? c.dir.has(o) : LV.mode === 'a' ? c.arch.has(o) : (c.co[LV.mode.slice(2)] || new Set()).has(o)))
+      && (!q || o.replace(/\s+/g, '').includes(q));
+    const rows = c.flat.filter(ok).sort((a, b) => a.localeCompare(b, 'ko'));
+    $('lcnt').textContent = `${rows.length.toLocaleString('ko-KR')}곳`;
+    const L = $('alist');
+    L.innerHTML = rows.length ? rows.map((o) => `<li><button type="button" class="oi" data-o="${esc(o)}" aria-pressed="${o === st.org}"><span class="od" aria-hidden="true">·</span><span class="on">${esc(o)}</span><span class="oc2">${c.dir.has(o) ? '직접 활동' : c.arch.has(o) && !nAll(o, ik) ? '기증 명단' : '명단 등재'}</span></button></li>`).join('') : '<li class="empty">조건에 맞는 단체가 없습니다.</li>';
+    L.querySelectorAll('.oi').forEach((b) => b.addEventListener('click', () => pick(b.dataset.o, issue)));
+    if (anim) runStream(L);
   }
 
   function render() {
@@ -529,8 +579,15 @@
     $('issue-rule').textContent = issue.rule;
     document.querySelectorAll('#group-seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.g === st.group)));
     const flat = orgsIn(issue.key);
-    const geo = st.group === 'region';
-    $('field').hidden = geo; $('geo-field').hidden = !geo;
+    $('issue-comp').innerHTML = flat.length ? compLine(issue.key) : '';
+    const geo = st.group === 'region', lst = st.group === 'all';
+    $('field').hidden = geo || lst; $('geo-field').hidden = !geo; $('list-view').hidden = !lst;
+    if (lst) {
+      $('field-legend').textContent = '이 사건 참여 기록이 있는 모든 단체를 가나다순으로 모았습니다 · 순서는 순위가 아닙니다 · 단체를 누르면 프로필과 기록이 열립니다';
+      $('others-box').hidden = true; $('members-box').hidden = true;
+      if (!st.org || !inSection(st.org)) st.org = flat.slice().sort((a, b) => a.localeCompare(b, 'ko'))[0] || st.org;
+      renderList(issue); return;
+    }
     if (geo) {
       const mems0 = memOf(issue.key);
       $('issue-over').textContent += ` · 참여 단체 ${flat.length}곳`;
@@ -822,6 +879,10 @@
     document.querySelectorAll('#rel-tabs button').forEach((b) => b.addEventListener('click', () => { M.tab = b.dataset.t; drawRel(); }));
     $('rel-switch').addEventListener('click', () => { M.compact = !M.compact; drawRel(); });
     document.querySelectorAll('#group-seg button').forEach((b) => b.addEventListener('click', () => { st.group = b.dataset.g; render(); }));
+    const relist = () => { const is = curIssue(); drawList(is, composition(is.key), false); };
+    $('lq').addEventListener('input', () => { LV.q = $('lq').value.trim(); relist(); });
+    $('lreg').addEventListener('change', () => { LV.reg = $('lreg').value; relist(); });
+    $('lmode').addEventListener('change', () => { LV.mode = $('lmode').value; relist(); });
   }
 
   const inSection = (org) => issuesOf(st.sec).some((i) => nAll(org, i.key));
