@@ -15,8 +15,8 @@
   let D, ISSUE = {}, EV = {}, UND = {}, MEM = {}, YEARCOUNT = {}, LAST = {};
   const st = { sec: 'a', view: 'year', group: 'root', issue: {}, year: {}, org: null };
 
-  Promise.all([fetch('data.json').then((r) => r.json()), fetch('data/org_profiles.json').then((r) => (r.ok ? r.json() : [])).catch(() => [])])
-    .then(([data, profs]) => { D = data; (profs || []).forEach((p) => [p.org_name, ...(p.aliases || [])].forEach((n) => { PROF[pkey(n)] ||= p; })); prepare(); bind(); bindRel(); bindGeo(); render(); })
+  Promise.all([fetch('data.json').then((r) => r.json()), fetch('data/org_profiles.json').then((r) => (r.ok ? r.json() : [])).catch(() => []), fetch('data/org_regions.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))])
+    .then(([data, profs, regs]) => { D = data; REGOV = regs || {}; (profs || []).forEach((p) => [p.org_name, ...(p.aliases || [])].forEach((n) => { PROF[pkey(n)] ||= p; })); prepare(); bind(); bindRel(); bindGeo(); render(); })
     .catch(() => { document.querySelector('.wrap').insertAdjacentHTML('beforeend', '<div class="panel">데이터를 불러오지 못했습니다.</div>'); });
 
   function prepare() {
@@ -311,11 +311,14 @@
   RG_TOK.sort((a, b) => b[0].replace(/\(.*\)/, '').length - a[0].replace(/\(.*\)/, '').length);
   const RG_RE = new RegExp(RG_TOK.map(([t]) => `(${t})`).join('|'), 'g');
   const RG_CACHE = {};
-  const NATION = '전국·지역 미상';
+  const NAT = '전국 단위', ABROAD = '해외', UNK = '지역 미상', EXTRA = [NAT, ABROAD, UNK];
+  let REGOV = {};  // 소재지 조사 결과 {단체명: [시도|전국|해외, 근거URL]} — 이름 기반 자동 분류보다 우선
   const regionOf = (o) => {
     if (o in RG_CACHE) return RG_CACHE[o];
     RG_RE.lastIndex = 0; const m = RG_RE.exec(o);
-    let r = NATION;
+    const ov = REGOV[o];
+    if (ov) return (RG_CACHE[o] = ov[0] === '전국' ? NAT : ov[0] === '해외' ? ABROAD : ov[0]);
+    let r = UNK;
     if (m) { const gi = m.slice(1).findIndex((x) => x !== undefined); r = RG_TOK[gi][1]; }
     return (RG_CACHE[o] = r);
   };
@@ -348,14 +351,14 @@
     const box = $('geo-field');
     loadMap().then(() => {
       if (st.group !== 'region') return;
-      const by = regionData(issue), nat = by[NATION] || { dir: [], mem: [] };
+      const by = regionData(issue);
       const tot = (r) => (by[r] ? by[r].dir.length + by[r].mem.length : 0);
       const regs = MAP.regions.map((g) => g.name).filter((r) => tot(r)).sort((a, b) => tot(b) - tot(a));
       box.innerHTML = `<div class="geo-wrap"><div class="geo-map">${mapSvg(by, null)}</div><div class="geo-side">` +
         `<p class="muted" style="font-size:13px;margin:0 0 10px">지역을 누르면 그 지역 단체 목록이 열립니다. 색이 진할수록 단체가 많습니다.</p>` +
-        `<button type="button" class="btn geo-nat" data-r="${NATION}">${NATION} ${nat.dir.length + nat.mem.length}곳 →</button>` +
+        `<div class="geo-ex">${EXTRA.map((r) => `<button type="button" class="btn geo-nat" data-r="${r}">${r} ${tot(r)}곳 →</button>`).join('')}</div>` +
         `<div class="mchips" style="margin-top:12px">${regs.map((r) => `<button type="button" class="mchip" style="border-style:solid" data-r="${r}">${r} ${tot(r)}</button>`).join('')}</div>` +
-        `<p class="muted" style="font-size:12px;margin:12px 0 0">지역은 단체명에 들어 있는 지명으로 자동 분류했습니다. 이름에 지명이 없는 단체는 '${NATION}'에 모았습니다.</p></div></div>`;
+        `<p class="muted" style="font-size:12px;margin:12px 0 0">지역은 소재지 조사 결과(근거가 있는 경우 단체 팝업에 링크)를 먼저 쓰고, 없으면 단체명에 들어 있는 지명으로 자동 분류했습니다. 전국 단위로 활동하는 단체는 '${NAT}', 소재를 확인하지 못한 단체는 '${UNK}'에 모았습니다.</p></div></div>`;
       box.querySelectorAll('[data-r]').forEach((el) => {
         const f = () => openGeo(el.dataset.r, issue);
         el.addEventListener('click', f);
@@ -381,7 +384,8 @@
     const by = regionData(G.issue), b = by[G.region] || { dir: [], mem: [] }, ik = G.issue.key;
     $('geo-name').textContent = `${G.region} · 단체 ${b.dir.length + b.mem.length}곳`;
     $('geo-issue').textContent = `${G.issue.name} · ${G.issue.period}`;
-    $('geo-map').innerHTML = mapSvg(by, G.region, 'pop') + `<button type="button" class="btn geo-nat" data-r="${NATION}" style="margin-top:8px"${G.region === NATION ? ' aria-pressed="true"' : ''}>${NATION} ${(by[NATION] ? by[NATION].dir.length + by[NATION].mem.length : 0)}곳</button>`;
+    const cnt = (r) => (by[r] ? by[r].dir.length + by[r].mem.length : 0);
+    $('geo-map').innerHTML = mapSvg(by, G.region, 'pop') + `<div class="geo-ex">${EXTRA.map((r) => `<button type="button" class="btn geo-nat" data-r="${r}"${G.region === r ? ' aria-pressed="true"' : ''}>${r} ${cnt(r)}곳</button>`).join('')}</div>`;
     $('geo-map').querySelectorAll('[data-r]').forEach((el) => {
       const f = () => { if (el.dataset.r !== G.region) { G.region = el.dataset.r; drawGeo(false); } };
       el.addEventListener('click', f);
@@ -675,6 +679,10 @@
       h += `<div class="relrow"><span class="rt ${REL[o].t}">${REL[o].t === 'a' ? '공식 가맹' : '직할 산하'}</span> 상위: ${esc(PAR[o])} · ` +
         (REL[o].u ? `<a href="${esc(REL[o].u)}" target="_blank" rel="noopener noreferrer">조직 관계 근거 ↗</a>` : '<span class="muted">관계 근거: 단체 이름(산하 표기)</span>') + '</div>';
     } else if (KIDS[o]) h += `<div class="relrow muted">최상위 조직 · 하위·가맹 조직 ${subtree(o).length}곳 등록</div>`;
+    if (SECOF[o] || REGOV[o]) {
+      const rg = regionOf(o), ov = REGOV[o];
+      h += `<div class="relrow"><span class="muted">지역 ·</span> ${esc(rg)} <span class="muted" style="font-size:12px">(${ov ? '소재지 조사' : rg === UNK ? '확인 안 됨' : '단체명 지명 기준'})</span>${ov && ov[1] ? ` ${ext(ov[1], '근거')}` : ''}</div>`;
+    }
     h += profileOf(o) ? profileInfoHtml(o) : '<p class="muted" style="font-size:13px;margin:12px 0 0">아직 등록된 프로필 정보가 없습니다. 아래 단체 기록에서 활동을 확인할 수 있습니다.</p>';
     P.innerHTML = h;
     P.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => selectNode(b.dataset.n)));
