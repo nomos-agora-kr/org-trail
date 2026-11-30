@@ -41,6 +41,28 @@
       });
     });
     D.issues.forEach((i) => { st.issue[i.section] ??= null; });
+    PAR = D.parents || {};
+    Object.entries(PAR).forEach(([c, p]) => { (KIDS[p] ||= []).push(c); });
+    Object.values(KIDS).forEach((a) => a.sort((x, y) => x.localeCompare(y, 'ko')));
+    D.records.filter((r) => r.stance === '부합').forEach((r) => { (SECOF[r.org] ||= new Set()).add(ISSUE[r.issue].section); });
+  }
+  let PAR = {}; const KIDS = {}, SECOF = {};
+  const desc = (o) => (KIDS[o] || []).reduce((a, c) => a + 1 + desc(c), 0);
+  const goOrg = (o) => {
+    const secs = SECOF[o]; if (!secs) return;
+    if (!secs.has(st.sec)) st.sec = [...secs][0];
+    st.org = o; render(); $('org').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const orgLink = (o) => SECOF[o] ? `<button type="button" class="lk" data-go="${esc(o)}">${esc(o)}</button>` : `<span class="nolk" title="이 단체 이름으로 된 활동 기록은 없음">${esc(o)}</span>`;
+  function renderTree(org) {
+    const chain = []; let x = PAR[org];
+    while (x && !chain.includes(x)) { chain.unshift(x); x = PAR[x]; }
+    const kids = KIDS[org] || [], nd = desc(org);
+    const box = $('org-tree');
+    box.hidden = !chain.length && !kids.length;
+    box.innerHTML = (chain.length ? `<div>상위 조직 · ${chain.map(orgLink).join(' › ')}</div>` : '') +
+      (kids.length ? `<details><summary>하위 조직 ${kids.length}곳${nd > kids.length ? ` (그 아래까지 ${nd}곳)` : ''} 보기</summary><div class="mchips">${kids.map((c) => SECOF[c] ? `<button type="button" class="mchip" style="border-style:solid" data-go="${esc(c)}">${esc(c)}${KIDS[c] ? ` +${desc(c)}` : ''}</button>` : `<span class="mchip">${esc(c)}</span>`).join('')}</div></details>` : '');
+    box.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => goOrg(b.dataset.go)));
   }
 
   const issuesOf = (sec) => D.issues.filter((i) => i.section === sec);
@@ -232,6 +254,7 @@
     const cnt = list.map((i) => nEv(org, i.key));
     const k = cnt.filter((x) => x).length, tot = cnt.reduce((a, b) => a + b, 0);
     $('org-name').textContent = org;
+    renderTree(org);
     $('org-sum').textContent = `· 사건 ${k}개 · 총 ${tot}회`;
     $('org-cells').innerHTML = list.map((i, idx) => {
       const n = cnt[idx], u = nUnd(org, i.key), m = isMem(org, i.key);
