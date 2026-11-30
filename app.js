@@ -13,9 +13,9 @@
   const FULL = /^\d{4}-\d{2}-\d{2}$/;
 
   let D, ISSUE = {}, EV = {}, UND = {}, MEM = {}, YEARCOUNT = {}, LAST = {};
-  const st = { sec: 'a', view: 'year', issue: {}, year: {}, org: null };
+  const st = { sec: 'a', view: 'year', group: 'root', issue: {}, year: {}, org: null };
 
-  fetch('data.json').then((r) => r.json()).then((data) => { D = data; prepare(); bind(); render(); })
+  fetch('data.json').then((r) => r.json()).then((data) => { D = data; prepare(); bind(); bindRel(); render(); })
     .catch(() => { document.querySelector('.wrap').insertAdjacentHTML('beforeend', '<div class="panel">데이터를 불러오지 못했습니다.</div>'); });
 
   function prepare() {
@@ -41,12 +41,11 @@
       });
     });
     D.issues.forEach((i) => { st.issue[i.section] ??= null; });
-    PAR = D.parents || {};
-    Object.entries(PAR).forEach(([c, p]) => { (KIDS[p] ||= []).push(c); });
+    Object.entries(D.rel || {}).forEach(([c, e]) => { PAR[c] = e.p; REL[c] = e; (KIDS[e.p] ||= []).push(c); });
     Object.values(KIDS).forEach((a) => a.sort((x, y) => x.localeCompare(y, 'ko')));
     D.records.filter((r) => r.stance === '부합').forEach((r) => { (SECOF[r.org] ||= new Set()).add(ISSUE[r.issue].section); });
   }
-  let PAR = {}; const KIDS = {}, SECOF = {};
+  const PAR = {}, REL = {}, KIDS = {}, SECOF = {};
   const desc = (o) => (KIDS[o] || []).reduce((a, c) => a + 1 + desc(c), 0);
   const goOrg = (o) => {
     const secs = SECOF[o]; if (!secs) return;
@@ -60,9 +59,11 @@
     const kids = KIDS[org] || [], nd = desc(org);
     const box = $('org-tree');
     box.hidden = !chain.length && !kids.length;
-    box.innerHTML = (chain.length ? `<div>상위 조직 · ${chain.map(orgLink).join(' › ')}</div>` : '') +
+    const tag = (c) => REL[c] ? `<span class="rt ${REL[c].t}">${REL[c].t === 'a' ? '공식 가맹' : '직할'}</span> ` : '';
+    box.innerHTML = (chain.length ? `<div>상위 조직 · ${chain.map((c, i) => (i ? tag(c) : '') + orgLink(c)).join(' › ')} › ${tag(org)}<span class="muted">이 단체</span> <button type="button" class="lk" id="tree-open">관계도 열기</button></div>` : '') +
       (kids.length ? `<details><summary>하위 조직 ${kids.length}곳${nd > kids.length ? ` (그 아래까지 ${nd}곳)` : ''} 보기</summary><div class="mchips">${kids.map((c) => SECOF[c] ? `<button type="button" class="mchip" style="border-style:solid" data-go="${esc(c)}">${esc(c)}${KIDS[c] ? ` +${desc(c)}` : ''}</button>` : `<span class="mchip">${esc(c)}</span>`).join('')}</div></details>` : '');
     box.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => goOrg(b.dataset.go)));
+    if (chain.length) $('tree-open').addEventListener('click', () => openRel(rootOf(org), org, curIssue()));
   }
 
   const issuesOf = (sec) => D.issues.filter((i) => i.section === sec);
@@ -85,21 +86,30 @@
   };
 
   function bind() {
-    const all = [...new Set(D.records.filter((r) => r.stance === '부합').map((r) => r.org))].sort((a, b) => a.localeCompare(b, 'ko'));
+    const all = [...new Set(D.records.filter((r) => r.stance === '부합').map((r) => r.org).concat(Object.keys(KIDS)))].sort((a, b) => a.localeCompare(b, 'ko'));
     $('org-list').innerHTML = all.map((o) => `<option value="${esc(o)}"></option>`).join('');
     const go = () => {
       const v = $('q').value.trim(); if (!v) return;
       const o = all.find((x) => x === v) || all.find((x) => x.includes(v));
       if (!o) { $('q-msg').textContent = '찾는 단체가 기록에 없습니다'; return; }
       $('q-msg').textContent = '';
-      const hasIn = (sec) => issuesOf(sec).find((i) => nEv(o, i.key) || nUnd(o, i.key) || isMem(o, i.key));
+      const fam = SECOF[o] ? [o] : subtree(o);
+      const ok = (i) => fam.some((x) => actIn(x, i.key));
+      const hasIn = (sec) => (ok(curIssue()) && sec === st.sec ? curIssue() : null) || issuesOf(sec).find(ok);
       const sec = hasIn(st.sec) ? st.sec : (hasIn('a') ? 'a' : 'b');
       const hit = hasIn(sec);
-      st.sec = sec; st.issue[sec] = hit.key; st.year[sec] = hit.start; st.org = o;
-      render(); $('org').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (!hit) { $('q-msg').textContent = '이 단체의 활동 기록이 없습니다'; return; }
+      st.sec = sec; st.issue[sec] = hit.key; st.year[sec] = hit.start;
+      if (SECOF[o]) st.org = o;
+      render();
+      if (PAR[o] || KIDS[o]) { st.group = 'root'; render(); openRel(rootOf(o), o, hit); }
+      else $('org').scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
-    $('q').addEventListener('change', go);
-    $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    let last = '';
+    const once = () => { const v = $('q').value.trim(); if (v && v === last && !$('rel').hidden) return; last = v; go(); };
+    $('q').addEventListener('change', once);
+    $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); once(); } });
+    $('q').addEventListener('input', () => { last = ''; });
     document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { st.view = b.dataset.view; render(); }));
     $('cross-btn').addEventListener('click', () => {
       const other = st.sec === 'a' ? 'b' : 'a';
@@ -209,42 +219,234 @@
     return [];
   }
 
+  // ── 최상위 조직 보기 ────────────────────────────────
+  const rootOf = (o) => { let x = o, n = 0; while (PAR[x] && n++ < 20) x = PAR[x]; return x; };
+  const pathTo = (o) => { const p = [o]; let x = o, n = 0; while (PAR[x] && n++ < 20) { x = PAR[x]; p.unshift(x); } return p; };
+  const subtree = (o) => (KIDS[o] || []).flatMap((c) => [c, ...subtree(c)]);
+  const viaAff = (o, root) => pathTo(o).slice(pathTo(o).indexOf(root) + 1).some((x) => REL[x] && REL[x].t === 'a');
+  const actIn = (o, ik) => nEv(o, ik) || nUnd(o, ik) || isMem(o, ik);
+  const dirIn = (o, ik) => nEv(o, ik) || nUnd(o, ik);
+  const shortName = (o) => {
+    const p = PAR[o]; if (!p) return o;
+    const k = (s) => s.replace(/[\s·.ㆍ_]/g, '');
+    if (k(o).startsWith(k(p)) && k(o).length > k(p).length + 1) {
+      let i = 0, j = 0; const kp = k(p);
+      while (j < kp.length && i < o.length) { if (/[\s·.ㆍ_]/.test(o[i])) { i++; continue; } i++; j++; }
+      return o.slice(i).replace(/^[\s·.ㆍ_]+/, '') || o;
+    }
+    return o;
+  };
+  function rootItems(issue) {
+    const ik = issue.key, by = {};
+    orgsIn(ik).forEach((o) => { (by[rootOf(o)] ||= new Set()).add(o); });
+    return Object.entries(by).map(([r, set]) => {
+      const sub = [...set].filter((o) => o !== r);
+      const aff = sub.filter((o) => viaAff(o, r)).length;
+      const memSub = subtree(r).filter((o) => !dirIn(o, ik) && isMem(o, ik)).length;
+      return { name: r, n: nEv(r, ik), u: nUnd(r, ik), d: sub.length - aff, a: aff, rel: sub.length + memSub, kids: !!KIDS[r] };
+    });
+  }
+
   function renderField(issue) {
     $('issue-over').textContent = `${SECTIONS[st.sec].title} · ${issue.period}`;
     $('issue-name').textContent = issue.name;
     $('issue-rule').textContent = issue.rule;
-    const items = orgsIn(issue.key).map((o) => ({ name: o, n: nEv(o, issue.key), u: nUnd(o, issue.key) }))
-      .map((o) => ({ ...o, w: o.n || 0.6 })).sort((a, b) => b.w - a.w || a.name.localeCompare(b.name, 'ko'));
+    document.querySelectorAll('#group-seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.g === st.group)));
+    const flat = orgsIn(issue.key);
+    const grouped = st.group === 'root';
+    let items = grouped ? rootItems(issue) : flat.map((o) => ({ name: o, n: nEv(o, issue.key), u: nUnd(o, issue.key), d: 0, a: 0, rel: 0, kids: !!KIDS[o] }));
+    items = items.map((o) => ({ ...o, sub: !o.n && !o.u, w: o.n || 0.6 }))
+      .sort((a, b) => b.n - a.n || (b.d + b.a) - (a.d + a.a) || a.name.localeCompare(b.name, 'ko'));
     const mems = memOf(issue.key);
-    $('issue-over').textContent += ` · 직접 활동 단체 ${items.length}곳` + (mems.length ? ` · 연대체 가입 ${mems.length}곳` : '');
+    $('issue-over').textContent += ` · 직접 활동 단체 ${flat.length}곳` + (grouped ? ` · 최상위 조직 ${items.length}곳` : '') + (mems.length ? ` · 연대체 가입 ${mems.length}곳` : '');
+    $('field-legend').textContent = grouped
+      ? '원의 면적 = 그 단체 본체의 직접 활동 횟수(같은 날은 1회) · 속이 빈 점선 원 = 본체 기록은 없고 산하·가맹 조직 기록만 있음 · +숫자 = 이 사건 관련 하위·가맹 조직 수(흐린 배지는 전체 등록 수) · 하위 조직이 있는 원을 누르면 관계도가 열립니다'
+      : '원의 면적 = 이 사건 관련 직접 활동 횟수(같은 날은 1회) · 점선 원 = 날짜 미확인 기록만 있음 · 작은 원은 이름이 숨겨져 있으니 눌러서 확인하세요';
     $('members-box').hidden = !mems.length;
     $('members-title').textContent = `연대체 참가단체 명단에만 있는 단체 ${mems.length}곳 보기`;
     $('members').innerHTML = mems.map((o) => `<button type="button" class="mchip" data-o="${esc(o)}" aria-pressed="${o === st.org}">${esc(o)}</button>`).join('');
-    $('members').querySelectorAll('.mchip').forEach((b) => b.addEventListener('click', () => { st.org = b.dataset.o; render(); $('org').scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
-    const MAXB = mobile() ? 24 : 40, rest = items.slice(MAXB);
+    $('members').querySelectorAll('.mchip').forEach((b) => b.addEventListener('click', () => pick(b.dataset.o, issue, true)));
+    // 본체 기록 없이 산하·가맹 기록만 있는 최상위 조직은 최소 점선 원으로 항상 보이게 (최대 12곳)
+    const MAXB = mobile() ? 24 : 40;
+    const subs = grouped ? items.filter((o) => o.sub && (o.d || o.a)).slice(0, 12) : [];
+    const main = items.filter((o) => !subs.includes(o)).slice(0, MAXB - subs.length);
+    const shown = main.concat(subs), rest = items.filter((o) => !shown.includes(o));
     $('others-box').hidden = !rest.length;
-    $('others-title').textContent = `그 외 직접 활동 단체 ${rest.length}곳 보기`;
-    $('others').innerHTML = rest.map((o) => `<button type="button" class="mchip" style="border-style:solid" data-o="${esc(o.name)}" aria-pressed="${o.name === st.org}">${esc(o.name)} ${o.n ? o.n + '회' : ''}</button>`).join('');
-    $('others').querySelectorAll('.mchip').forEach((b) => b.addEventListener('click', () => { st.org = b.dataset.o; render(); $('org').scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+    $('others-title').textContent = `그 외 ${grouped ? '최상위 조직' : '직접 활동 단체'} ${rest.length}곳 보기`;
+    $('others').innerHTML = rest.map((o) => `<button type="button" class="mchip" style="border-style:solid" data-o="${esc(o.name)}" aria-pressed="${o.name === st.org}">${esc(o.name)} ${o.n ? o.n + '회' : ''}${o.rel ? ` <small>+${o.rel}</small>` : ''}</button>`).join('');
+    $('others').querySelectorAll('.mchip').forEach((b) => b.addEventListener('click', () => pick(b.dataset.o, issue, true)));
     if (!items.length) { $('field').innerHTML = '<div class="empty">아직 수집된 직접 활동 기록이 없습니다.</div>'; if (!st.org || !inSection(st.org)) st.org = mems[0] || st.org; return; }
     const H = mobile() ? 1000 : 520;
     $('field').style.aspectRatio = `1000/${H}`;
-    const placed = layout(items.slice(0, MAXB), hash(issue.key), H);
+    const placed = layout(shown, hash(issue.key + st.group), H);
     if (!st.org || !inSection(st.org)) {
       const score = (o) => issuesOf(st.sec).reduce((a, i) => a + nEv(o, i.key), 0);
-      st.org = items.slice().sort((a, b) => b.n - a.n || score(b.name) - score(a.name))[0].name;
+      const top = flat.map((o) => ({ name: o, n: nEv(o, issue.key) })).sort((a, b) => b.n - a.n || score(b.name) - score(a.name))[0];
+      st.org = top ? top.name : st.org;
     }
     $('field').innerHTML = placed.map((p) => {
       const W = 1000, d = p.r * 2;
       const fs = (Math.max(1.05, Math.min(1.7, p.r / 38)) * (mobile() ? 1.9 : 1)).toFixed(2);
-      const label = p.r >= (mobile() ? 40 : 30) ? `${p.name}\n${p.n ? p.n + '회' : '날짜 미확인'}` : '';
-      const title = `${p.name} · ${p.n ? p.n + '회' : ''}${p.u ? (p.n ? ' · ' : '') + '날짜 미확인 ' + p.u + '건' : ''}`;
-      return `<button type="button" class="bub${p.n ? '' : ' undated'}" data-o="${esc(p.name)}" aria-pressed="${p.name === st.org}" title="${esc(title)}" aria-label="${esc(title)}" style="left:${((p.x - p.r) / W * 100).toFixed(2)}%;top:${((p.y - p.r) / H * 100).toFixed(2)}%;width:${(d / W * 100).toFixed(2)}%;height:${(d / H * 100).toFixed(2)}%;font-size:${fs}cqw">${esc(label)}</button>`;
+      const subTxt = [p.d ? `산하 ${p.d}` : '', p.a ? `가맹 ${p.a}` : ''].filter(Boolean).join(' · ');
+      const label = p.r >= (mobile() ? 40 : 30) ? `${p.name}\n${p.n ? p.n + '회' : p.sub && grouped ? subTxt : '날짜 미확인'}` : '';
+      const title = `${p.name} · ${p.n ? '본체 ' + p.n + '회' : '본체 직접 기록 없음'}${p.u ? ' · 날짜 미확인 ' + p.u + '건' : ''}${subTxt ? ' · ' + subTxt : ''}${p.kids ? ` · 이 사건 관련 하위·가맹 ${p.rel}곳 / 전체 등록 ${subtree(p.name).length}곳 · 누르면 관계도` : ''}`;
+      const cls = 'bub' + (p.sub ? (grouped && (p.d || p.a) ? ' subonly' : ' undated') : '');
+      const on = grouped ? rootOf(st.org || '') === p.name : p.name === st.org;
+      return `<button type="button" class="${cls}" data-o="${esc(p.name)}" aria-pressed="${on}" title="${esc(title)}" aria-label="${esc(title)}" style="left:${((p.x - p.r) / W * 100).toFixed(2)}%;top:${((p.y - p.r) / H * 100).toFixed(2)}%;width:${(d / W * 100).toFixed(2)}%;height:${(d / H * 100).toFixed(2)}%;font-size:${fs}cqw">${esc(label)}${grouped && p.kids ? (p.rel ? `<span class="kid" aria-hidden="true">+${p.rel}</span>` : `<span class="kid all" aria-hidden="true">+${subtree(p.name).length}</span>`) : ''}${grouped && p.sub && subTxt && !label ? `<span class="sublab" aria-hidden="true">${esc(p.name.length > 11 ? p.name.slice(0, 10) + '…' : p.name)}<br>${esc(subTxt)}</span>` : ''}</button>`;
     }).join('');
-    $('field').querySelectorAll('.bub').forEach((b) => b.addEventListener('click', () => {
-      st.org = b.dataset.o; render();
-      if (window.innerWidth < 900) $('org').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }));
+    $('field').querySelectorAll('.bub').forEach((b) => b.addEventListener('click', () => pick(b.dataset.o, issue, window.innerWidth < 900)));
+  }
+
+  // 원·칩을 눌렀을 때: 하위·가맹 조직이 있는 최상위 조직이면 관계도, 아니면 단체 기록 카드
+  function pick(o, issue, scroll) {
+    if (st.group === 'root' && KIDS[o] && !PAR[o]) { openRel(o, o, issue); return; }
+    if (SECOF[o]) { st.org = o; render(); if (scroll) $('org').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  }
+
+  // ── 관계도 팝업 ────────────────────────────────────
+  const M = { root: null, sel: null, tab: 'issue', compact: null, issue: null, ret: null };
+  function openRel(root, focus, issue) {
+    M.root = root; M.sel = focus || root; M.tab = 'issue'; M.issue = issue; M.compact = null;
+    M.ret = document.activeElement;
+    $('rel').hidden = false; document.body.style.overflow = 'hidden';
+    requestAnimationFrame(() => $('rel').classList.add('show'));
+    drawRel();
+    setTimeout(() => $('rel-close').focus(), 0);
+  }
+  function closeRel() {
+    $('rel').classList.remove('show'); document.body.style.overflow = '';
+    setTimeout(() => { $('rel').hidden = true; }, 160);
+    if (M.ret && M.ret.focus) M.ret.focus();
+  }
+  function relNodes() {
+    const ik = M.issue.key, keep = new Set([M.root]);
+    subtree(M.root).forEach((o) => { if (actIn(o, ik) || o === M.sel) pathTo(o).forEach((x) => keep.add(x)); });
+    return keep;
+  }
+  function drawRel() {
+    const ik = M.issue.key, root = M.root, all = subtree(root), keep = relNodes();
+    const nRel = [...keep].filter((o) => o !== root && actIn(o, ik)).length;
+    $('rel-name').textContent = root;
+    $('rel-self').textContent = `이 사건 본체 직접 활동 ${nEv(root, ik)}회` + (nUnd(root, ik) ? ` · 날짜 미확인 ${nUnd(root, ik)}건` : '');
+    $('rel-issue').textContent = `${M.issue.name} · ${M.issue.period}`;
+    document.querySelectorAll('#rel-tabs button').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.t === M.tab));
+      b.textContent = b.dataset.t === 'issue' ? `이 사건 관련 조직 (${nRel})` : `전체 등록 조직도 (${all.length})`;
+    });
+    const small = window.innerWidth <= 768;
+    if (M.compact === null) M.compact = small && keep.size > 12;
+    $('rel-switch').hidden = !(M.tab === 'issue' && small);
+    $('rel-switch').textContent = M.compact ? '관계도로 보기' : '목록으로 보기';
+    $('rel-legend').hidden = M.tab !== 'issue' || M.compact;
+    const L = $('rel-left');
+    if (M.tab === 'issue') L.innerHTML = M.compact ? listTree(root, keep, ik) : svgTree(root, keep, ik);
+    else L.innerHTML = fullTree(root, ik);
+    L.querySelectorAll('[data-n]').forEach((g) => {
+      const f = () => { M.sel = g.dataset.n; drawRel(); if (window.innerWidth <= 768) $('rel-right').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+      g.addEventListener('click', (e) => { e.preventDefault(); f(); });
+      g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } });
+    });
+    const sel = L.querySelector('.sel');
+    if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    drawPanel();
+  }
+  function svgTree(root, keep, ik) {
+    const RH = 30, CW = 190, PADX = 24, PADY = 26;
+    const kids = (o) => (KIDS[o] || []).filter((c) => keep.has(c));
+    let leaf = 0, maxD = 0; const pos = {};
+    const place = (o, d) => {
+      maxD = Math.max(maxD, d);
+      const ks = kids(o);
+      if (!ks.length) pos[o] = { x: PADX + d * CW, y: PADY + (leaf++) * RH };
+      else { ks.forEach((c) => place(c, d + 1)); pos[o] = { x: PADX + d * CW, y: (pos[ks[0]].y + pos[ks[ks.length - 1]].y) / 2 }; }
+    };
+    place(root, 0);
+    const W = PADX + maxD * CW + 260, H = PADY * 2 + Math.max(0, leaf - 1) * RH;
+    const rad = (o) => { const n = nEv(o, ik); return n ? Math.min(16, 5 + 3.2 * Math.sqrt(n)) : nUnd(o, ik) ? 6 : isMem(o, ik) ? 3.5 : 7; };
+    let s = `<svg class="rtree" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(root)} 관계도">`;
+    Object.keys(pos).forEach((o) => {
+      if (o === root) return;
+      const p = pos[PAR[o]], c = pos[o], mx = (p.x + c.x) / 2;
+      s += `<path d="M${p.x} ${p.y} C${mx} ${p.y} ${mx} ${c.y} ${c.x} ${c.y}" class="edge${REL[o] && REL[o].t === 'a' ? ' aff' : ''}"/>`;
+    });
+    Object.keys(pos).forEach((o) => {
+      const { x, y } = pos[o], r = rad(o), n = nEv(o, ik), leafy = !kids(o).length;
+      const kind = n ? 'n' : nUnd(o, ik) ? 'u' : isMem(o, ik) ? 'm' : 'z';
+      const lab = o === root ? o : shortName(o);
+      const tip = `${o} · ${n ? n + '회' : kind === 'u' ? '날짜 미확인 기록' : kind === 'm' ? '연대체 명단 가입만' : '이 사건 직접 기록 없음'}`;
+      s += `<g class="node k-${kind}${o === M.sel ? ' sel' : ''}" data-n="${esc(o)}" tabindex="0" role="button" aria-label="${esc(tip)}"><title>${esc(tip)}</title>` +
+        `<circle cx="${x}" cy="${y}" r="${Math.max(r, 12)}" class="hit"/><circle cx="${x}" cy="${y}" r="${r}" class="dot"/>` +
+        (leafy ? `<text x="${x + r + 7}" y="${y + 4.5}">${esc(lab)}${n ? ` · ${n}회` : ''}</text>` : `<text x="${x}" y="${y - r - 7}" text-anchor="${o === root ? 'start' : 'middle'}">${esc(lab)}${n ? ` · ${n}회` : ''}</text>`) + '</g>';
+    });
+    return s + '</svg>';
+  }
+  function listTree(root, keep, ik) {
+    const row = (o, d) => {
+      const n = nEv(o, ik), t = REL[o] ? (REL[o].t === 'a' ? '가맹' : '직할') : '';
+      const ks = (KIDS[o] || []).filter((c) => keep.has(c));
+      return `<li><button type="button" class="tn${o === M.sel ? ' sel' : ''}${actIn(o, ik) ? ' on' : ''}" data-n="${esc(o)}">${t ? `<span class="rt ${REL[o].t}">${t}</span>` : ''}${esc(d ? shortName(o) : o)}${n ? ` <small>${n}회</small>` : nUnd(o, ik) ? ' <small>날짜 미확인</small>' : isMem(o, ik) ? ' <small>명단 가입</small>' : ''}</button>${ks.length ? `<ul>${ks.map((c) => row(c, d + 1)).join('')}</ul>` : ''}</li>`;
+    };
+    return `<ul class="ltree">${row(root, 0)}</ul>`;
+  }
+  function fullTree(root, ik) {
+    const cnt = (o) => subtree(o).length;
+    const row = (o) => {
+      const ks = KIDS[o] || [], t = REL[o] && REL[o].t === 'a' ? '가맹' : '직할';
+      const b = `<button type="button" class="tn${o === M.sel ? ' sel' : ''}${actIn(o, ik) ? ' on' : ''}" data-n="${esc(o)}"><span class="rt ${REL[o].t}">${t}</span>${esc(shortName(o))}${nEv(o, ik) ? ` <small>${nEv(o, ik)}회</small>` : ''}</button>`;
+      if (!ks.length) return `<li>${b}</li>`;
+      const open = o === M.sel || subtree(o).includes(M.sel) || subtree(o).some((x) => actIn(x, ik));
+      return `<li><details${open ? ' open' : ''}><summary>${b} <small class="muted">하위 ${cnt(o)}</small></summary><ul>${ks.map(row).join('')}</ul></details></li>`;
+    };
+    const top = KIDS[root] || [];
+    const sec = (t, name) => {
+      const list = top.filter((c) => REL[c] && REL[c].t === t);
+      return list.length ? `<details class="tsec" open><summary>${name} <small class="muted">${list.length}곳 · 그 아래까지 ${list.reduce((a, c) => a + 1 + cnt(c), 0)}곳</small></summary><ul class="ltree">${list.map(row).join('')}</ul></details>` : '';
+    };
+    return `<p class="muted" style="font-size:13px;margin:0 0 8px">이 사건 기록이 있는 조직은 진하게 표시됩니다.</p>${sec('d', '직할 산하')}${sec('a', '공식 가맹')}`;
+  }
+  function drawPanel() {
+    const o = M.sel, ik = M.issue.key, P = $('rel-right');
+    const path = pathTo(o).slice(pathTo(o).indexOf(M.root));
+    const crumb = path.map((x, i) => (i ? `<span class="rt ${REL[x].t}">${REL[x].t === 'a' ? '공식 가맹' : '직할'}</span> ` : '') + (x === o ? `<b>${esc(i ? shortName(x) : x)}</b>` : `<button type="button" class="lk" data-n="${esc(x)}">${esc(i ? shortName(x) : x)}</button>`)).join(' <span class="muted">›</span> ');
+    let h = `<div class="crumb">${crumb}</div><h3>${esc(o)}</h3>`;
+    if (REL[o]) {
+      h += `<div class="relrow"><span class="rt ${REL[o].t}">${REL[o].t === 'a' ? '공식 가맹' : '직할 산하'}</span> 상위: ${esc(PAR[o])}<br>` +
+        (REL[o].u ? `<a href="${esc(REL[o].u)}" target="_blank" rel="noopener noreferrer">조직 관계 근거 보기 ↗</a>` : '<span class="muted">관계 근거: 단체 이름(산하 표기)으로 확인</span>') + '</div>';
+    } else if (KIDS[o]) h += `<div class="relrow muted">최상위 조직 · 하위·가맹 조직 ${subtree(o).length}곳 등록</div>`;
+    const rows = [];
+    Object.entries(EV[o + '\u0000' + ik] || {}).forEach(([d, rs]) => rows.push({ d, rs }));
+    if (UND[o + '\u0000' + ik]) rows.push({ d: null, rs: UND[o + '\u0000' + ik] });
+    (MEM[o + '\u0000' + ik] || []).forEach((r) => rows.push({ d: r.date, rs: [r], mem: true }));
+    rows.sort((a, b) => (b.d || '0').localeCompare(a.d || '0'));
+    h += `<div class="over" style="margin-top:14px">이 사건 기록 · ${esc(M.issue.short)}</div>`;
+    h += rows.length ? rows.map(({ d, rs, mem }) => {
+      const r0 = rs[0];
+      if (mem) { const s = D.sources[r0.source]; return `<div class="pev"><div class="d">${d ? esc(d) + ' 기준' : '기준일 미확인'} · 연대체 가입</div><div class="muted">${esc(r0.coalition)} 참가단체 명단</div><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.outlet)} · ${esc(s.title)}</a></div>`; }
+      const meta = [...new Set(rs.map((r) => r.type))].join('/');
+      return `<div class="pev"><div class="d">${d ? esc(d) : '날짜 미확인'} · ${esc(meta)}</div>${[...new Set(rs.map((r) => r.source))].map((sk) => { const s = D.sources[sk]; return `<q>${esc(s.quote)}</q><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.outlet)} · ${esc(s.title)}</a>`; }).join('')}</div>`;
+    }).join('') : '<div class="muted" style="padding:8px 0;font-size:14px">이 단체 이름으로 된 이 사건 기록은 없습니다.</div>';
+    if (SECOF[o]) h += `<button type="button" class="btn" id="rel-go" style="margin-top:14px">이 단체의 전체 사건 기록 보기 →</button>`;
+    P.innerHTML = h;
+    P.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => { M.sel = b.dataset.n; drawRel(); }));
+    if (SECOF[o]) $('rel-go').addEventListener('click', () => { closeRel(); goOrg(o); });
+    P.scrollTop = 0;
+  }
+  function bindRel() {
+    $('rel-close').addEventListener('click', closeRel);
+    $('rel').addEventListener('click', (e) => { if (e.target === $('rel')) closeRel(); });
+    document.addEventListener('keydown', (e) => {
+      if ($('rel').hidden) return;
+      if (e.key === 'Escape') closeRel();
+      if (e.key === 'Tab') {
+        const f = [...$('rel-box').querySelectorAll('button,a,[tabindex="0"],summary')].filter((x) => x.offsetParent !== null);
+        if (!f.length) return;
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      }
+    });
+    document.querySelectorAll('#rel-tabs button').forEach((b) => b.addEventListener('click', () => { M.tab = b.dataset.t; drawRel(); }));
+    $('rel-switch').addEventListener('click', () => { M.compact = !M.compact; drawRel(); });
+    document.querySelectorAll('#group-seg button').forEach((b) => b.addEventListener('click', () => { st.group = b.dataset.g; render(); }));
   }
 
   const inSection = (org) => issuesOf(st.sec).some((i) => nEv(org, i.key) || nUnd(org, i.key) || isMem(org, i.key));

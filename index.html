@@ -90,6 +90,47 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 .mchips{display:flex;flex-wrap:wrap;gap:6px}.mchip{min-height:36px;padding:4px 12px;border-radius:999px;border:1px dashed var(--line-strong);background:transparent;color:var(--dim);font-size:13px}.mchip[aria-pressed=true]{background:var(--accent);color:var(--ink);border-style:solid}
 .tree{margin:8px 0 2px;font-size:14px;color:var(--dim);display:grid;gap:6px}.tree .lk{background:none;border:0;padding:0;color:var(--strong);text-decoration:underline;text-underline-offset:3px;font-size:14px;cursor:pointer}.tree .nolk{color:var(--dim)}.tree details summary{cursor:pointer;min-height:32px;display:flex;align-items:center}.tree .mchips{margin-top:6px}
 .badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line-strong);color:var(--dim);margin-top:4px}
+.bub .kid{position:absolute;right:4%;bottom:4%;font-size:11px;font-weight:700;line-height:1;padding:3px 6px;border-radius:999px;background:var(--panel);border:1px solid var(--accent);color:var(--accent)}
+.bub .kid.all{opacity:.55;border-style:dashed}
+.bub.subonly{background:transparent;border:1.5px dashed rgba(var(--rgb),.6);color:var(--dim)}
+.bub .sublab{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;font-size:11px;line-height:1.3;white-space:nowrap;color:var(--dim);font-weight:400}
+.rt{display:inline-block;font-size:11px;line-height:1.4;padding:0 6px;border-radius:4px;border:1px solid var(--line-strong);color:var(--dim);vertical-align:1px;margin-right:4px;font-weight:400}.rt.a{border-style:dashed}
+.rel{position:fixed;inset:0;z-index:50;background:rgba(10,12,16,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:24px;opacity:0;transition:opacity .16s}
+.rel[hidden]{display:none}.rel.show{opacity:1}
+.rel-box{width:min(1180px,100%);height:min(820px,100%);display:flex;flex-direction:column;background:rgba(20,24,32,.88);border:1px solid rgba(255,255,255,.12);border-radius:16px;transform:scale(.97);transition:transform .16s;overflow:hidden}
+.rel.show .rel-box{transform:none}
+.rel-head{display:flex;justify-content:space-between;gap:12px;padding:16px 20px 12px;border-bottom:1px solid rgba(255,255,255,.08)}
+.rel-title{font-size:21px;font-weight:700;color:var(--strong);margin-top:2px}.rel-title .cnt{font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--accent);color:var(--ink);vertical-align:3px;white-space:nowrap}
+.rel-rule{margin:4px 0 10px;font-size:13px;color:var(--dim)}
+.rel-x{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:transparent;font-size:24px;line-height:1;color:var(--strong)}
+.rel-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,6fr) minmax(0,4fr)}
+.rel-lwrap{display:flex;flex-direction:column;min-height:0;padding:12px 0 10px 16px;border-right:1px solid rgba(255,255,255,.08)}
+.rel-left{flex:1;min-height:0;overflow:auto;padding-right:12px}
+.rel-right{overflow:auto;padding:16px 20px}
+.rel-right h3{margin:6px 0 8px;font-size:18px;color:var(--strong)}
+.crumb{font-size:13px;color:var(--dim);line-height:1.9}.crumb .lk{font-size:13px}
+.relrow{font-size:14px;color:var(--dim);line-height:1.8}
+.pev{padding:10px 0;border-top:1px solid rgba(255,255,255,.08);font-size:14px}.pev .d{color:var(--dim);font-variant-numeric:tabular-nums}.pev q{display:block;color:var(--dim);font-size:13px;margin:4px 0 2px;quotes:"“" "”"}.pev a{font-size:13px}
+.rel .lk{background:none;border:0;padding:0;color:var(--strong);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.rel-legend[hidden]{display:none}.rel-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);padding-top:8px}
+.rel-legend i{display:inline-block;vertical-align:middle;margin-right:5px}
+.rel-legend .ln{width:22px;border-top:1.5px solid var(--accent)}.rel-legend .ln.aff{border-top-style:dashed}
+.rel-legend .ck{width:10px;height:10px;border-radius:50%;background:rgba(var(--rgb),.75)}.rel-legend .ck.z{background:transparent;border:1px dashed rgba(var(--rgb),.6)}.rel-legend .ck.m{width:7px;height:7px;background:transparent;border:1px solid var(--accent)}
+.rtree{display:block}.rtree .edge{fill:none;stroke:rgba(var(--rgb),.55);stroke-width:1.3}.rtree .edge.aff{stroke-dasharray:5 4}
+.rtree .node{cursor:pointer;outline:none}.rtree .hit{fill:transparent}
+.rtree .dot{fill:rgba(var(--rgb),.75);stroke:var(--accent);stroke-width:1}
+.rtree .k-u .dot{fill:rgba(var(--rgb),.15);stroke-dasharray:3 2}.rtree .k-z .dot{fill:transparent;stroke:rgba(var(--rgb),.5);stroke-dasharray:3 2}.rtree .k-m .dot{fill:transparent}
+.rtree text{fill:var(--text);font-size:13px}.rtree .k-z text{fill:var(--mute)}
+.rtree .node:hover text,.rtree .node:focus-visible text{fill:var(--accent)}
+.rtree .sel .dot{stroke:#fff;stroke-width:2.5}.rtree .sel text{fill:var(--accent);font-weight:700}
+.ltree{list-style:none;margin:0;padding:0}.ltree ul{list-style:none;margin:0;padding-left:16px;border-left:1px solid rgba(var(--rgb),.2);margin-left:8px}
+.ltree details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:pointer}.ltree details>summary::-webkit-details-marker{display:none}
+.ltree details>summary::before{content:'▸';color:var(--mute);font-size:12px;width:10px}.ltree details[open]>summary::before{content:'▾'}
+.tn{background:none;border:0;padding:5px 4px;min-height:34px;text-align:left;color:var(--mute);font-size:14px}.tn.on{color:var(--strong);font-weight:700}.tn small{font-weight:400;color:var(--dim)}
+.tn.sel{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.tsec{margin-bottom:10px}.tsec>summary{font-size:15px;color:var(--strong);cursor:pointer;min-height:36px;display:flex;align-items:center;gap:8px}
+@media (max-width:768px){.rel{padding:0;align-items:flex-end}.rel-box{height:96vh;border-radius:16px 16px 0 0}.rel-body{display:flex;flex-direction:column;overflow:auto}.rel-lwrap{border-right:0;border-bottom:1px solid rgba(255,255,255,.08);padding:10px 12px;flex:none}.rel-left{max-height:46vh}.rel-right{overflow:visible;padding:14px 16px 28px}.rel-head{padding:12px 14px 10px}.rel-title{font-size:18px}}
+@media (prefers-reduced-motion:reduce){.rel,.rel-box{transition:none}}
 .foot{font-size:13px;color:var(--mute);line-height:1.7}
 .foot h3{font-size:15px;color:var(--strong);margin:0 0 6px}
 .foot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
@@ -139,8 +180,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
    <div><span class="over" id="issue-over"></span><span id="issue-name" style="font-size:22px;font-weight:700;color:var(--strong)"></span></div>
    <div class="muted" style="font-size:14px">기준: <span id="issue-rule"></span></div>
   </div>
+  <div class="seg" id="group-seg" role="group" aria-label="원 표시 방식" style="width:max-content;margin-top:12px">
+   <button type="button" data-g="root">최상위 조직별 보기</button><button type="button" data-g="all">전체 단체 펼쳐보기</button>
+  </div>
   <div class="field" id="field"></div>
-  <div class="muted" style="font-size:13px">원의 면적 = 이 사건 관련 직접 활동 횟수(같은 날은 1회) · 점선 원 = 날짜 미확인 기록만 있음 · 작은 원은 이름이 숨겨져 있으니 눌러서 확인하세요</div>
+  <div class="muted" style="font-size:13px" id="field-legend"></div>
   <details class="members" id="others-box">
    <summary><span id="others-title"></span></summary>
    <p class="muted" style="font-size:13px;margin:8px 0">원으로 다 그리기엔 단체가 많아, 횟수가 많은 단체부터 원으로 표시하고 나머지는 여기 모았습니다. 이 단체들도 직접 활동 기록이 있습니다.</p>
@@ -162,10 +206,32 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
   <div class="cross"><span class="dim" style="font-size:14px" id="cross-txt"></span><button type="button" class="btn" id="cross-btn">이 단체를 그 섹션에서 보기 →</button></div>
  </section>
 
+ <div class="rel" id="rel" hidden role="dialog" aria-modal="true" aria-labelledby="rel-name">
+  <div class="rel-box" id="rel-box">
+   <div class="rel-head">
+    <div style="min-width:0">
+     <span class="over" id="rel-issue"></span>
+     <div class="rel-title"><span id="rel-name"></span> <span class="cnt" id="rel-self"></span></div>
+     <p class="rel-rule">하위·가맹 조직의 활동은 상위 단체 횟수에 합산하지 않습니다.</p>
+     <div class="seg" id="rel-tabs" role="group" aria-label="관계도 보기" style="width:max-content;max-width:100%"><button type="button" data-t="issue"></button><button type="button" data-t="all"></button></div>
+    </div>
+    <button type="button" class="rel-x" id="rel-close" aria-label="닫기">×</button>
+   </div>
+   <div class="rel-body">
+    <div class="rel-lwrap">
+     <button type="button" class="btn" id="rel-switch" hidden style="margin-bottom:8px;min-height:36px"></button>
+     <div class="rel-left hs" id="rel-left"></div>
+     <div class="rel-legend" id="rel-legend"><span><i class="ln"></i>직할 산하</span><span><i class="ln aff"></i>공식 가맹</span><span><i class="ck"></i>원 크기 = 본인 직접 횟수</span><span><i class="ck z"></i>이 사건 직접 기록 없음</span><span><i class="ck m"></i>연대체 명단 가입만</span></div>
+    </div>
+    <div class="rel-right hs" id="rel-right"></div>
+   </div>
+  </div>
+ </div>
+
  <footer class="panel foot">
   <div class="foot-grid">
    <div><h3>수집 방식</h3>공개된 언론 기사와 단체 성명·보도자료에서 <b>단체명이 직접 언급된 활동</b>만 기록합니다. 개인은 기록하지 않습니다. 근거 문장은 출처마다 짧게 발췌합니다.</div>
-   <div><h3>횟수 기준</h3>각 사건의 입장 기준 중 하나라도 해당하는 직접 활동(집회·기자회견·성명 등)만 셉니다. 연대체 참가단체 명단에 이름이 있는 경우는 '연대체 가입'으로 따로 표시하고 횟수에는 넣지 않습니다. 같은 단체가 같은 사건으로 같은 날 한 활동은 기사가 여러 개여도 1회입니다. 날짜를 일 단위로 확정하지 못한 기록은 따로 표시합니다. 상위·하위 조직은 이름에 산하 관계가 드러나는 경우(○○지부, ○○시당 등)만 이어 두었고, 하위 조직의 활동을 상위 단체 횟수에 합치지 않습니다.</div>
+   <div><h3>횟수 기준</h3>각 사건의 입장 기준 중 하나라도 해당하는 직접 활동(집회·기자회견·성명 등)만 셉니다. 연대체 참가단체 명단에 이름이 있는 경우는 '연대체 가입'으로 따로 표시하고 횟수에는 넣지 않습니다. 같은 단체가 같은 사건으로 같은 날 한 활동은 기사가 여러 개여도 1회입니다. 날짜를 일 단위로 확정하지 못한 기록은 따로 표시합니다. 첫 화면에는 상위 조직이 없는 최상위 단체를 표시하며, 단체를 선택하면 직할 산하 조직(실선)과 공식 가맹 조직(점선)의 관계도를 확인할 수 있습니다. 상위·하위 및 공식 가맹 관계는 이름과 공식 자료로 확인된 경우만 연결하였으며, 하위·가맹 조직의 활동은 상위 단체 횟수에 합산하지 않습니다.</div>
    <div><h3>한계</h3><span id="foot-note"></span> 언론 보도가 많은 단체일수록 기록이 많이 잡힐 수 있으며, '기록 없음'은 참여하지 않았다는 뜻이 아니라 수집한 자료에서 찾지 못했다는 뜻입니다.</div>
   </div>
  </footer>
