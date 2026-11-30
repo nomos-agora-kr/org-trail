@@ -109,12 +109,37 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 .gl.cmd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;color:var(--accent);padding:4px 0 8px}
 .gl.cmd.sub{padding-top:14px;color:var(--dim)}.gl.cmd.done{padding-top:12px;color:var(--mute)}
 .gp{color:var(--mute);margin-right:6px}
-.cur{display:inline-block;width:8px;height:14px;background:var(--accent);vertical-align:-2px;margin-left:6px;animation:blink 1s steps(1) infinite}
+.gcur{display:inline-block;width:8px;height:14px;background:var(--accent);vertical-align:-2px;margin-left:6px;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 .go{display:flex;align-items:baseline;gap:8px;width:100%;min-height:36px;padding:6px 4px;border:0;border-bottom:1px solid rgba(255,255,255,.05);background:transparent;text-align:left;color:var(--text)}
 .go:hover,.go:focus-visible{background:rgba(var(--rgb),.08)}
 .go .gn{flex:1;min-width:0}.go .gu{font-size:12px;color:var(--mute)}.go .gc{flex:none;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
 @media (max-width:768px){.geo-wrap{grid-template-columns:1fr}.geo-body{display:flex;flex-direction:column;overflow:auto}.geo-left{transform:none;flex:none;padding:10px 14px}.geo-left .kmap{max-height:34vh;width:100%}.geo-list{overflow:visible;border-left:0;border-top:1px solid rgba(255,255,255,.08);opacity:1}}
+#org-cells[hidden],#org-evs[hidden],.prof[hidden]{display:none}
+.seg.sm button{min-height:32px;padding:3px 12px;font-size:12.5px}.seg.sm button:disabled{opacity:.4;cursor:default}
+.ptabs{margin:12px 0 4px;width:max-content;max-width:100%}
+.pf-head{margin-top:12px;font-size:17px;color:var(--strong);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.st{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px}
+.st.ok{background:rgba(45,170,140,.18);color:#7fd8bf;border:1px solid rgba(45,170,140,.5)}
+.st.gone{background:rgba(160,160,160,.14);color:#c4c4c4;border:1px solid rgba(160,160,160,.45)}
+.st.ren{background:rgba(var(--rgb),.16);color:var(--accent);border:1px solid rgba(var(--rgb),.55)}
+.pf-al{font-size:13px;margin-top:4px}
+.pf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:12px 0 0}
+.pf-grid div{min-width:0}.pf-grid dt{font-size:12px;color:var(--mute)}.pf-grid dd{margin:2px 0 0;font-size:14px;color:var(--text);overflow-wrap:anywhere}
+.pf-sec{margin-top:18px;padding-top:12px;border-top:1px solid var(--line-soft);font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+.tl-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}.tl-ctl{display:flex;gap:6px;flex-wrap:wrap}
+.lrow{display:flex;gap:10px;align-items:baseline;margin-top:8px;font-size:14px}.lk2{flex:none;font-size:12px;color:var(--mute);width:60px}
+.lv{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.lv i{font-style:normal;color:var(--mute)}
+.lch{font-size:13px;padding:2px 10px;border-radius:999px;border:1px solid var(--line-strong);background:transparent;color:var(--strong)}
+button.lch{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.lch.off{color:var(--dim);border-style:dashed}.lch.me{background:rgba(var(--rgb),.16);border-color:var(--accent)}
+.ptl{list-style:none;margin:10px 0 0;padding:0 0 0 18px;border-left:1px solid var(--line)}
+.ptl li{position:relative;padding:8px 0 12px 8px;font-size:14px}
+.ptl .mk{position:absolute;left:-24px;top:13px;width:11px;height:11px;border-radius:50%;background:var(--accent);border:2px solid var(--panel)}
+.ptl .t-h .mk{border-radius:2px;background:#7fd8bf}.ptl .t-a.m .mk{background:transparent;border:1.5px solid var(--accent);width:9px;height:9px;left:-23px}
+.ptl .td{font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.ptl q{display:block;color:var(--dim);font-size:13px;margin-top:4px;quotes:"“" "”"}.ptl .ts{font-size:13px;margin-top:2px}
+.ib{font-size:12px;padding:1px 8px;border-radius:4px;border:1px solid var(--line-strong);background:rgba(var(--rgb),.08);color:var(--strong);margin-top:3px}
+.ib:hover{border-color:var(--accent);color:var(--accent)}
 .bub.enter{animation:bubIn .9s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:var(--d,0ms)}
 .bub.enter>span{animation:fadeIn .35s ease-out backwards;animation-delay:calc(var(--d,0ms) + .55s)}
 @keyframes bubIn{0%{opacity:0;transform:scale(.5);background:rgba(var(--rgb),.95);border-color:var(--accent);box-shadow:0 0 0 0 rgba(var(--rgb),0);color:transparent}
@@ -165,7 +190,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 .tn.sel{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .tsec{margin-bottom:10px}.tsec>summary{font-size:15px;color:var(--strong);cursor:pointer;min-height:36px;display:flex;align-items:center;gap:8px}
 @media (max-width:768px){.rel{padding:0;align-items:flex-end}.rel-box{height:96vh;border-radius:16px 16px 0 0}.rel-body{display:flex;flex-direction:column;overflow:auto}.rel-lwrap{border-right:0;border-bottom:1px solid rgba(255,255,255,.08);padding:10px 12px;flex:none}.rel-left{max-height:46vh}.rel-right{overflow:visible;padding:14px 16px 28px}.rel-head{padding:12px 14px 10px}.rel-title{font-size:18px}}
-@media (prefers-reduced-motion:reduce){.rel,.rel-box,.geo-left,.geo-list{transition:none}.gl,.cur{animation:none!important}.bub.enter,.bub.enter>span,.rtree .node,.rtree .dot{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.rel,.rel-box,.geo-left,.geo-list{transition:none}.gl,.gcur{animation:none!important}.bub.enter,.bub.enter>span,.rtree .node,.rtree .dot{animation:none!important}}
 .foot{font-size:13px;color:var(--mute);line-height:1.7}
 .foot h3{font-size:15px;color:var(--strong);margin:0 0 6px}
 .foot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
@@ -237,8 +262,10 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
   <span class="over">단체 기록</span>
   <div style="font-size:20px;font-weight:700;color:var(--strong);margin-top:2px"><span id="org-name"></span> <span id="org-sum" style="font-size:15px;font-weight:400;color:var(--dim)"></span></div>
   <div id="org-tree" class="tree" hidden></div>
+  <div class="seg sm" id="org-tabs" role="group" aria-label="단체 기록 보기" style="width:max-content;max-width:100%;margin-top:10px"><button type="button" data-ot="rec">활동 기록</button><button type="button" data-ot="prof">단체 프로필 · 타임라인</button></div>
   <div class="cells" id="org-cells"></div>
   <div class="evs" id="org-evs"></div>
+  <div class="prof" id="org-prof" hidden></div>
   <div class="cross"><span class="dim" style="font-size:14px" id="cross-txt"></span><button type="button" class="btn" id="cross-btn">이 단체를 그 섹션에서 보기 →</button></div>
  </section>
 
@@ -280,7 +307,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 
  <footer class="panel foot">
   <div class="foot-grid">
-   <div><h3>수집 방식</h3>공개된 언론 기사와 단체 성명·보도자료에서 <b>단체명이 직접 언급된 활동</b>만 기록합니다. 개인은 기록하지 않습니다. 근거 문장은 출처마다 짧게 발췌합니다.</div>
+   <div><h3>수집 방식</h3>공개된 언론 기사와 단체 성명·보도자료에서 <b>단체명이 직접 언급된 활동</b>만 기록합니다. 개인은 기록하지 않습니다. 단, 단체 홈페이지·공공기관·공식 보도에 대외 공시된 대표자(위원장·당대표·회장 등)는 기준 시점과 출처를 병기해 단체 프로필에 예외 표기합니다. 근거 문장은 출처마다 짧게 발췌합니다.</div>
    <div><h3>횟수 기준</h3>각 사건의 입장 기준 중 하나라도 해당하는 직접 활동(집회·기자회견·성명 등)만 셉니다. 연대체 참가단체 명단에 이름이 있는 경우는 '연대체 가입'으로 따로 표시하고 횟수에는 넣지 않습니다. 같은 단체가 같은 사건으로 같은 날 한 활동은 기사가 여러 개여도 1회입니다. 날짜를 일 단위로 확정하지 못한 기록은 따로 표시합니다. 첫 화면에는 상위 조직이 없는 최상위 단체를 표시하며, 단체를 선택하면 직할 산하 조직(실선)과 공식 가맹 조직(점선)의 관계도를 확인할 수 있습니다. 상위·하위 및 공식 가맹 관계는 이름과 공식 자료로 확인된 경우만 연결하였으며, 하위·가맹 조직의 활동은 상위 단체 횟수에 합산하지 않습니다.</div>
    <div><h3>한계</h3><span id="foot-note"></span> 언론 보도가 많은 단체일수록 기록이 많이 잡힐 수 있으며, '기록 없음'은 참여하지 않았다는 뜻이 아니라 수집한 자료에서 찾지 못했다는 뜻입니다. 지역별 보기는 단체명에 들어 있는 지명으로 자동 분류한 것이라 실제 활동 지역과 다를 수 있습니다. 지도: 통계청 센서스용 행정구역 경계(2018, southkorea-maps 가공).</div>
   </div>

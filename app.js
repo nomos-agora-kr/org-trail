@@ -15,7 +15,8 @@
   let D, ISSUE = {}, EV = {}, UND = {}, MEM = {}, YEARCOUNT = {}, LAST = {};
   const st = { sec: 'a', view: 'year', group: 'root', issue: {}, year: {}, org: null };
 
-  fetch('data.json').then((r) => r.json()).then((data) => { D = data; prepare(); bind(); bindRel(); bindGeo(); render(); })
+  Promise.all([fetch('data.json').then((r) => r.json()), fetch('data/org_profiles.json').then((r) => (r.ok ? r.json() : [])).catch(() => [])])
+    .then(([data, profs]) => { D = data; (profs || []).forEach((p) => [p.org_name, ...(p.aliases || [])].forEach((n) => { PROF[pkey(n)] ||= p; })); prepare(); bind(); bindRel(); bindGeo(); render(); })
     .catch(() => { document.querySelector('.wrap').insertAdjacentHTML('beforeend', '<div class="panel">데이터를 불러오지 못했습니다.</div>'); });
 
   function prepare() {
@@ -113,6 +114,7 @@
     $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); once(); } });
     $('q').addEventListener('input', () => { last = ''; });
     document.querySelectorAll('.seg button[data-view]').forEach((b) => b.addEventListener('click', () => { st.view = b.dataset.view; render(); }));
+    document.querySelectorAll('#org-tabs [data-ot]').forEach((b) => b.addEventListener('click', () => { st.otab = b.dataset.ot; renderOrg(curIssue()); }));
     $('cross-btn').addEventListener('click', () => {
       const other = st.sec === 'a' ? 'b' : 'a';
       const hit = issuesOf(other).find((i) => nEv(st.org, i.key) || nUnd(st.org, i.key) || isMem(st.org, i.key));
@@ -220,6 +222,78 @@
     }
     return [];
   }
+
+  // ── 단체 프로필 · 통합 타임라인 ─────────────────────
+  let PROF = {};  // 정규화한 이름 → 프로필
+  const pkey = (s) => String(s || '').replace(/[\s·.ㆍ_()]/g, '');
+  const profileOf = (o) => PROF[pkey(o)] || null;
+  const knownOrg = (n) => { const p = PROF[pkey(n)]; const cand = [n, p && p.org_name].filter(Boolean); return cand.find((x) => SECOF[x] || KIDS[x]) || null; };
+  const STATUS = { active: ['활동 중', 'ok'], dissolved: ['해산', 'gone'], renamed: ['개명·전환', 'ren'] };
+  const fmtDate = (d) => (d ? String(d).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$1.$2.$3').replace(/^(\d{4})-(\d{2})$/, '$1.$2') : '');
+  const ext = (u, t) => (u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t || '출처'} ↗</a>` : '');
+  const TL = { f: 'all', o: 'desc' };
+  function timelineItems(o) {
+    const p = profileOf(o), items = [];
+    (p && p.history || []).forEach((h) => items.push({ k: 'h', d: String(h.date || ''), h }));
+    const by = {};
+    D.records.filter((r) => r.org === o && r.stance === '부합').forEach((r) => {
+      const key = r.type === '연대체 가입' ? 'm' + r.id : r.issue + '|' + (r.date && FULL.test(r.date) ? r.date : 'x' + r.source);
+      (by[key] ||= []).push(r);
+    });
+    Object.values(by).forEach((rs) => items.push({ k: rs[0].type === '연대체 가입' ? 'm' : 'a', d: rs[0].date || '', rs }));
+    const sk = (d) => (/^\d{4}/.test(d) ? (d + '-00-00').slice(0, 10) : '');
+    items.sort((a, b) => { const x = sk(a.d), y = sk(b.d); if (!x || !y) return (x ? -1 : 1) * (x === y ? 0 : 1); return TL.o === 'desc' ? y.localeCompare(x) : x.localeCompare(y); });
+    return items;
+  }
+  function profileHtml(o) {
+    const p = profileOf(o);
+    let h = '';
+    if (p) {
+      const s = STATUS[p.status] || null;
+      h += `<div class="pf-head"><b>${esc(p.org_name)}</b>${s ? ` <span class="st ${s[1]}">${s[0]}</span>` : ''}</div>`;
+      if (p.aliases && p.aliases.length) h += `<div class="pf-al muted">다른 이름 · ${p.aliases.map(esc).join(', ')}</div>`;
+      const g = [];
+      if (p.founded_date) g.push(['설립', fmtDate(p.founded_date)]);
+      if (p.dissolved_date) g.push(['해산', fmtDate(p.dissolved_date)]);
+      const r = p.representative;
+      if (r && r.name) g.push(['공식 대표자', `${esc(r.name)}${r.title ? ' ' + esc(r.title) : ''}${r.as_of ? ` · ${esc(fmtDate(r.as_of))} 기준` : ''} ${ext(r.source_url)}${r.note ? `<br><small class="muted">${esc(r.note)}</small>` : ''}`]);
+      if (p.official_url) g.push([/wikipedia\.org/.test(p.official_url) ? '참고 자료' : '공식 홈페이지', ext(p.official_url, /wikipedia\.org/.test(p.official_url) ? '위키백과' : p.official_url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))]);
+      if (g.length) h += `<dl class="pf-grid">${g.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+      const L = p.lineage || {}, chip = (n) => { const k = knownOrg(n); return k ? `<button type="button" class="lch" data-go="${esc(k)}">${esc(n)}</button>` : `<span class="lch off">${esc(n)}</span>`; };
+      const me = `<span class="lch me">${esc(p.org_name)}</span>`;
+      const ln = [];
+      if (L.merged_from && L.merged_from.length) ln.push(['합당 전신', L.merged_from.map(chip).join('<i>+</i>') + '<i>→</i>' + me]);
+      if (L.split_from && L.split_from.length) ln.push(['분리 전신', L.split_from.map(chip).join('<i>·</i>') + '<i>→</i>' + me]);
+      if (L.predecessors && L.predecessors.length) ln.push(['전신', L.predecessors.map(chip).join('<i>→</i>') + '<i>→</i>' + me]);
+      if (L.successors && L.successors.length) ln.push(['후신', me + '<i>→</i>' + L.successors.map(chip).join('<i>·</i>')]);
+      if (ln.length) h += `<div class="pf-sec">조직 계보</div>${ln.map(([k, v]) => `<div class="lrow"><span class="lk2">${k}</span><span class="lv">${v}</span></div>`).join('')}`;
+    }
+    const items = timelineItems(o);
+    const nh = items.filter((x) => x.k === 'h').length, na = items.length - nh;
+    h += `<div class="pf-sec tl-top"><span>통합 타임라인</span><span class="tl-ctl"><span class="seg sm" role="group" aria-label="타임라인 필터">${[['all', `전체 ${items.length}`], ['h', `조직 연혁 ${nh}`], ['a', `활동 기록 ${na}`]].map(([k, t]) => `<button type="button" data-tf="${k}" aria-pressed="${TL.f === k}">${t}</button>`).join('')}</span><span class="seg sm" role="group" aria-label="정렬">${[['desc', '최신순'], ['asc', '오래된순']].map(([k, t]) => `<button type="button" data-to="${k}" aria-pressed="${TL.o === k}">${t}</button>`).join('')}</span></span></div>`;
+    const shown = items.filter((x) => TL.f === 'all' || (TL.f === 'h' ? x.k === 'h' : x.k !== 'h'));
+    h += shown.length ? `<ol class="ptl">${shown.map((x) => {
+      if (x.k === 'h') return `<li class="t-h"><span class="mk" aria-hidden="true"></span><div class="td">${esc(fmtDate(x.d))} · 조직 연혁</div><div>${esc(x.h.event)}</div>${x.h.source_url ? `<div class="ts">${ext(x.h.source_url)}</div>` : ''}</li>`;
+      const r0 = x.rs[0], iss = ISSUE[r0.issue], s = D.sources[r0.source];
+      const badge = `<button type="button" class="ib" data-iss="${r0.issue}" title="이 사건으로 이동">${esc(iss.short)}</button>`;
+      if (x.k === 'm') return `<li class="t-a m"><span class="mk" aria-hidden="true"></span><div class="td">${x.d ? esc(fmtDate(x.d)) + ' 기준' : '기준일 미확인'} · 연대체 가입</div><div>${badge} <span class="muted">${esc(r0.coalition)} 참가단체 명단</span></div><div class="ts">${ext(s.url, esc(s.outlet) + ' · ' + esc(s.title))}</div></li>`;
+      const srcs = [...new Set(x.rs.map((r) => r.source))].map((k) => { const t = D.sources[k]; return `<q>${esc(t.quote)}</q><div class="ts">${ext(t.url, esc(t.outlet) + ' · ' + esc(t.title))}</div>`; }).join('');
+      return `<li class="t-a"><span class="mk" aria-hidden="true"></span><div class="td">${x.d && FULL.test(x.d) ? esc(fmtDate(x.d)) : '날짜 미확인'} · ${esc([...new Set(x.rs.map((r) => r.type))].join('/'))}</div><div>${badge}</div>${srcs}</li>`;
+    }).join('')}</ol>` : '<div class="muted" style="font-size:14px;padding:8px 0">표시할 기록이 없습니다.</div>';
+    return h;
+  }
+  // 프로필 영역 안의 버튼 연결. redraw: 필터·정렬을 바꿨을 때 다시 그리는 함수
+  function bindProfile(box, redraw, onOrg, onIssue) {
+    box.querySelectorAll('[data-tf]').forEach((b) => b.addEventListener('click', () => { TL.f = b.dataset.tf; redraw(); }));
+    box.querySelectorAll('[data-to]').forEach((b) => b.addEventListener('click', () => { TL.o = b.dataset.to; redraw(); }));
+    box.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => onOrg(b.dataset.go)));
+    box.querySelectorAll('[data-iss]').forEach((b) => b.addEventListener('click', () => onIssue(b.dataset.iss)));
+  }
+  const goIssue = (o, ik) => {
+    const i = ISSUE[ik]; st.sec = i.section; st.issue[i.section] = ik; st.year[i.section] = i.start;
+    if (SECOF[o]) st.org = o;
+    render(); $('field').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   // ── 지역별 보기 ─────────────────────────────────────
   // 단체명에 들어 있는 지명(시·도, 시·군·구)으로 광역 단위를 자동 분류. 가장 앞에 나오는 지명을 기준으로 함
@@ -336,7 +410,7 @@
       h += line(`<span class="gp">#</span> 연대체 명단 가입만 ${mem.length}곳 (횟수에 넣지 않음)`, 'cmd sub');
       h += mem.map((o) => line(`<button type="button" class="go" data-o="${esc(o)}"><span class="gn">${esc(o)}</span>${up(o)}<span class="gc">명단 가입</span></button>`)).join('');
     }
-    h += line(`<span class="gp">✓</span> ${total}곳 · 직접 활동 ${dir.length} · 명단 가입 ${mem.length}<span class="cur" aria-hidden="true"></span>`, 'cmd done');
+    h += line(`<span class="gp">✓</span> ${total}곳 · 직접 활동 ${dir.length} · 명단 가입 ${mem.length}<span class="gcur" aria-hidden="true"></span>`, 'cmd done');
     $('geo-list').innerHTML = h;
     $('geo-list').scrollTop = 0;
     $('geo-list').querySelectorAll('.go').forEach((el) => el.addEventListener('click', () => { closeGeo(); goOrg(el.dataset.o); }));
@@ -480,13 +554,17 @@
       if (SECOF[o]) { st.org = o; render(); }  // 단체 기록도 이 최상위 단체로
       openRel(o, o, issue); return;
     }
-    if (SECOF[o]) { st.org = o; render(); if (scroll) $('org').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    if (SECOF[o]) {
+      st.org = o;
+      if (profileOf(o)) { st.otab = 'prof'; st.otabFor = o; }  // 하위 조직 없는 단체는 카드에서 바로 프로필
+      render(); if (scroll) $('org').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   // ── 관계도 팝업 ────────────────────────────────────
   const M = { root: null, sel: null, tab: 'issue', compact: null, issue: null, ret: null };
   function openRel(root, focus, issue) {
-    M.root = root; M.sel = focus || root; M.tab = 'issue'; M.issue = issue; M.compact = null; M.anim = !REDUCED;
+    M.root = root; M.sel = focus || root; M.ptabFor = null; M.tab = 'issue'; M.issue = issue; M.compact = null; M.anim = !REDUCED;
     M.ret = document.activeElement;
     $('rel').hidden = false; document.body.style.overflow = 'hidden';
     requestAnimationFrame(() => $('rel').classList.add('show'));
@@ -613,23 +691,36 @@
       h += `<div class="relrow"><span class="rt ${REL[o].t}">${REL[o].t === 'a' ? '공식 가맹' : '직할 산하'}</span> 상위: ${esc(PAR[o])}<br>` +
         (REL[o].u ? `<a href="${esc(REL[o].u)}" target="_blank" rel="noopener noreferrer">조직 관계 근거 보기 ↗</a>` : '<span class="muted">관계 근거: 단체 이름(산하 표기)으로 확인</span>') + '</div>';
     } else if (KIDS[o]) h += `<div class="relrow muted">최상위 조직 · 하위·가맹 조직 ${subtree(o).length}곳 등록</div>`;
-    const rows = [];
-    Object.entries(EV[o + '\u0000' + ik] || {}).forEach(([d, rs]) => rows.push({ d, rs }));
-    if (UND[o + '\u0000' + ik]) rows.push({ d: null, rs: UND[o + '\u0000' + ik] });
-    (MEM[o + '\u0000' + ik] || []).forEach((r) => rows.push({ d: r.date, rs: [r], mem: true }));
-    rows.sort((a, b) => (b.d || '0').localeCompare(a.d || '0'));
-    h += `<div class="over" style="margin-top:14px">이 사건 기록 · ${esc(M.issue.short)}</div>`;
-    h += rows.length ? rows.map(({ d, rs, mem }) => {
-      const r0 = rs[0];
-      if (mem) { const s = D.sources[r0.source]; return `<div class="pev"><div class="d">${d ? esc(d) + ' 기준' : '기준일 미확인'} · 연대체 가입</div><div class="muted">${esc(r0.coalition)} 참가단체 명단</div><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.outlet)} · ${esc(s.title)}</a></div>`; }
-      const meta = [...new Set(rs.map((r) => r.type))].join('/');
-      return `<div class="pev"><div class="d">${d ? esc(d) : '날짜 미확인'} · ${esc(meta)}</div>${[...new Set(rs.map((r) => r.source))].map((sk) => { const s = D.sources[sk]; return `<q>${esc(s.quote)}</q><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.outlet)} · ${esc(s.title)}</a>`; }).join('')}</div>`;
-    }).join('') : '<div class="muted" style="padding:8px 0;font-size:14px">이 단체 이름으로 된 이 사건 기록은 없습니다.</div>';
-    if (SECOF[o]) h += `<button type="button" class="btn" id="rel-go" style="margin-top:14px">이 단체의 전체 사건 기록 보기 →</button>`;
+    const hasP = !!profileOf(o), hasAny = hasP || !!SECOF[o];
+    if (M.ptabFor !== o) { M.ptab = hasP ? 'profile' : 'issue'; M.ptabFor = o; }
+    if (!hasAny) M.ptab = 'issue';
+    h += `<div class="seg sm ptabs" role="group" aria-label="오른쪽 패널 보기"><button type="button" data-pt="profile" aria-pressed="${M.ptab === 'profile'}"${hasAny ? '' : ' disabled'}>단체 프로필 · 타임라인</button><button type="button" data-pt="issue" aria-pressed="${M.ptab === 'issue'}">이 사건 기록</button></div>`;
+    if (M.ptab === 'profile') {
+      h += hasP ? '' : '<p class="muted" style="font-size:13px;margin:10px 0 0">아직 등록된 프로필 정보가 없어 활동 기록만 보여 드립니다.</p>';
+      h += profileHtml(o);
+    } else {
+      const rows = [];
+      Object.entries(EV[o + '\u0000' + ik] || {}).forEach(([d, rs]) => rows.push({ d, rs }));
+      if (UND[o + '\u0000' + ik]) rows.push({ d: null, rs: UND[o + '\u0000' + ik] });
+      (MEM[o + '\u0000' + ik] || []).forEach((r) => rows.push({ d: r.date, rs: [r], mem: true }));
+      rows.sort((a, b) => (b.d || '0').localeCompare(a.d || '0'));
+      h += `<div class="over" style="margin-top:14px">이 사건 기록 · ${esc(M.issue.short)}</div>`;
+      h += rows.length ? rows.map(({ d, rs, mem }) => {
+        const r0 = rs[0];
+        if (mem) { const s = D.sources[r0.source]; return `<div class="pev"><div class="d">${d ? esc(d) + ' 기준' : '기준일 미확인'} · 연대체 가입</div><div class="muted">${esc(r0.coalition)} 참가단체 명단</div><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.outlet)} · ${esc(s.title)}</a></div>`; }
+        const meta = [...new Set(rs.map((r) => r.type))].join('/');
+        return `<div class="pev"><div class="d">${d ? esc(d) : '날짜 미확인'} · ${esc(meta)}</div>${[...new Set(rs.map((r) => r.source))].map((sk) => { const s = D.sources[sk]; return `<q>${esc(s.quote)}</q><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.outlet)} · ${esc(s.title)}</a>`; }).join('')}</div>`;
+      }).join('') : '<div class="muted" style="padding:8px 0;font-size:14px">이 단체 이름으로 된 이 사건 기록은 없습니다.</div>';
+    }
+    if (SECOF[o]) h += `<button type="button" class="btn" id="rel-go" style="margin-top:14px">이 단체 기록 카드로 이동 →</button>`;
     P.innerHTML = h;
     P.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => { M.sel = b.dataset.n; if (SECOF[M.sel] && inSection(M.sel)) { st.org = M.sel; render(); } drawRel(); }));
     if (SECOF[o]) $('rel-go').addEventListener('click', () => { closeRel(); goOrg(o); });
-    P.scrollTop = 0;
+    P.querySelectorAll('[data-pt]').forEach((b) => b.addEventListener('click', () => { M.ptab = b.dataset.pt; drawPanel(); }));
+    bindProfile(P, () => { const y = P.scrollTop; drawPanel(); P.scrollTop = y; },
+      (n) => { if (subtree(M.root).includes(n) || n === M.root) { M.sel = n; drawRel(); } else { closeRel(); if (KIDS[n] && !PAR[n] && SECOF[n]) { st.org = n; render(); openRel(n, n, curIssue()); } else goOrg(n); } },
+      (ik) => { closeRel(); goIssue(o, ik); });
+    if (!M.keepScroll) P.scrollTop = 0;
   }
   function bindRel() {
     $('rel-close').addEventListener('click', closeRel);
@@ -657,6 +748,20 @@
     const k = cnt.filter((x) => x).length, tot = cnt.reduce((a, b) => a + b, 0);
     $('org-name').textContent = org;
     renderTree(org);
+    // 활동 기록 | 단체 프로필 탭 (단체가 바뀌면 활동 기록으로 돌아감)
+    if (st.otabFor !== org) { st.otab = 'rec'; st.otabFor = org; }
+    const pfOn = st.otab === 'prof';
+    document.querySelectorAll('#org-tabs [data-ot]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ot === st.otab)));
+    $('org-tabs').querySelector('[data-ot=prof]').textContent = profileOf(org) ? '단체 프로필 · 타임라인' : '통합 타임라인';
+    ['org-cells', 'org-evs'].forEach((id) => { $(id).hidden = pfOn; });
+    $('org-prof').hidden = !pfOn;
+    if (pfOn) {
+      const draw = () => {
+        $('org-prof').innerHTML = (profileOf(org) ? '' : '<p class="muted" style="font-size:13px;margin:8px 0 0">아직 등록된 프로필 정보가 없어 활동 기록만 보여 드립니다.</p>') + profileHtml(org);
+        bindProfile($('org-prof'), draw, (n) => { if (KIDS[n] && !PAR[n] && SECOF[n]) { st.org = n; render(); openRel(n, n, curIssue()); } else goOrg(n); }, (ik) => goIssue(org, ik));
+      };
+      draw();
+    }
     $('org-sum').textContent = `· 사건 ${k}개 · 총 ${tot}회`;
     $('org-cells').innerHTML = list.map((i, idx) => {
       const n = cnt[idx], u = nUnd(org, i.key), m = isMem(org, i.key);
