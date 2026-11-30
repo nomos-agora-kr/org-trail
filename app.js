@@ -110,7 +110,7 @@
     $('q').addEventListener('change', once);
     $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); once(); } });
     $('q').addEventListener('input', () => { last = ''; });
-    document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { st.view = b.dataset.view; render(); }));
+    document.querySelectorAll('.seg button[data-view]').forEach((b) => b.addEventListener('click', () => { st.view = b.dataset.view; render(); }));
     $('cross-btn').addEventListener('click', () => {
       const other = st.sec === 'a' ? 'b' : 'a';
       const hit = issuesOf(other).find((i) => nEv(st.org, i.key) || nUnd(st.org, i.key) || isMem(st.org, i.key));
@@ -144,7 +144,7 @@
 
   function renderTimeline(issue) {
     const list = issuesOf(st.sec);
-    document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === st.view)));
+    document.querySelectorAll('.seg button[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === st.view)));
     $('view-year').hidden = st.view !== 'year';
     $('view-flow').hidden = st.view !== 'flow';
     $('tl-hint').textContent = st.view === 'year' ? '연도를 누르면 그해 발생한 사건이 아래에 나옵니다' : '사건별로 이어진 기간을 한눈에 봅니다';
@@ -323,7 +323,10 @@
 
   // 원·칩을 눌렀을 때: 하위·가맹 조직이 있는 최상위 조직이면 관계도, 아니면 단체 기록 카드
   function pick(o, issue, scroll) {
-    if (st.group === 'root' && KIDS[o] && !PAR[o]) { openRel(o, o, issue); return; }
+    if (st.group === 'root' && KIDS[o] && !PAR[o]) {
+      if (SECOF[o]) { st.org = o; render(); }  // 단체 기록도 이 최상위 단체로
+      openRel(o, o, issue); return;
+    }
     if (SECOF[o]) { st.org = o; render(); if (scroll) $('org').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   }
 
@@ -366,7 +369,7 @@
     if (M.tab === 'issue') L.innerHTML = M.compact ? listTree(root, keep, ik) : svgTree(root, keep, ik);
     else L.innerHTML = fullTree(root, ik);
     L.querySelectorAll('[data-n]').forEach((g) => {
-      const f = () => { M.sel = g.dataset.n; drawRel(); if (window.innerWidth <= 768) $('rel-right').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+      const f = () => { M.sel = g.dataset.n; if (SECOF[M.sel] && inSection(M.sel)) { st.org = M.sel; render(); } drawRel(); if (window.innerWidth <= 768) $('rel-right').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
       g.addEventListener('click', (e) => { e.preventDefault(); f(); });
       g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } });
     });
@@ -459,7 +462,7 @@
     }).join('') : '<div class="muted" style="padding:8px 0;font-size:14px">이 단체 이름으로 된 이 사건 기록은 없습니다.</div>';
     if (SECOF[o]) h += `<button type="button" class="btn" id="rel-go" style="margin-top:14px">이 단체의 전체 사건 기록 보기 →</button>`;
     P.innerHTML = h;
-    P.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => { M.sel = b.dataset.n; drawRel(); }));
+    P.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => { M.sel = b.dataset.n; if (SECOF[M.sel] && inSection(M.sel)) { st.org = M.sel; render(); } drawRel(); }));
     if (SECOF[o]) $('rel-go').addEventListener('click', () => { closeRel(); goOrg(o); });
     P.scrollTop = 0;
   }
