@@ -20,7 +20,7 @@
   const st = { sec: 'a', view: 'year', group: 'root', issue: {}, year: {}, org: null };
 
   Promise.all([fetch('data.json').then((r) => r.json()), fetch('data/org_profiles.json').then((r) => (r.ok ? r.json() : [])).catch(() => []), fetch('data/org_regions.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))])
-    .then(([data, profs, regs]) => { D = data; REGOV = regs || {}; (profs || []).forEach((p) => [p.org_name, ...(p.aliases || [])].forEach((n) => { PROF[pkey(n)] ||= p; })); prepare(); bind(); bindRel(); bindGeo(); render(); })
+    .then(([data, profs, regs]) => { D = data; REGOV = regs || {}; (profs || []).forEach((p) => [p.org_name, ...(p.aliases || [])].forEach((n) => { PROF[pkey(n)] ||= p; })); prepare(); bind(); bindRel(); bindGeo(); bindCF(); render(); })
     .catch(() => { document.querySelector('.wrap').insertAdjacentHTML('beforeend', '<div class="panel">데이터를 불러오지 못했습니다.</div>'); });
 
   function prepare() {
@@ -182,6 +182,177 @@
     L.innerHTML = rows.length ? rows.map((o) => `<li><button type="button" class="oi" data-o="${esc(o)}" aria-pressed="${o === st.org}"><span class="od" aria-hidden="true">·</span><span class="on">${esc(o)}</span><span class="oc2">${c.dir.has(o) ? '직접 활동' : c.arch.has(o) && !nAll(o, ik) ? '기증 명단' : '명단 등재'}</span></button></li>`).join('') : '<li class="empty">조건에 맞는 단체가 없습니다.</li>';
     L.querySelectorAll('.oi').forEach((b) => b.addEventListener('click', () => pick(b.dataset.o, issue)));
     if (anim) runStream(L);
+  }
+
+
+  // ── 연대체 흐름: 탭(애니메이션 | 흐름도 | 참여 표) ─────────────────
+  const ORDI = () => D.issues.map((i, n) => [i, n]).sort((a, b) => a[0].start - b[0].start || a[1] - b[1]).map((x) => x[0]);
+  const kindOf = (o, ik) => (nEv(o, ik) + nUnd(o, ik) ? 'd' : MEM[o + '\u0000' + ik] ? 'm' : '');
+  let ORGISS = null;
+  const orgIss = () => { if (ORGISS) return ORGISS; ORGISS = {}; const ord = ORDI(), rank = {}; ord.forEach((i, n) => { rank[i.key] = n; });
+    Object.keys(EV).concat(Object.keys(UND), Object.keys(MEM)).forEach((k) => { const [o, ik] = k.split('\u0000'); (ORGISS[o] ||= new Set()).add(ik); });
+    Object.keys(ORGISS).forEach((o) => { ORGISS[o] = [...ORGISS[o]].sort((a, b) => rank[a] - rank[b]); }); return ORGISS; };
+  const CF = { tab: 'anim', min: 5, sk: null, mxOrd: 'year', mxN: 50, mxQ: '', mxReg: '' };
+  function cfTab(t) {
+    CF.tab = t;
+    document.querySelectorAll('#cf-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cf === t)));
+    $('cf-anim').hidden = t !== 'anim'; $('cf-sankey').hidden = t !== 'sankey'; $('cf-matrix').hidden = t !== 'matrix';
+    if (window.OT_flowVisible) window.OT_flowVisible(t === 'anim');
+    if (t === 'sankey') drawSankey(); if (t === 'matrix') drawMatrix();
+  }
+  function bindCF() {
+    document.querySelectorAll('#cf-tabs button').forEach((b) => b.addEventListener('click', () => cfTab(b.dataset.cf)));
+    document.querySelectorAll('#sk-min button').forEach((b) => b.addEventListener('click', () => { CF.min = +b.dataset.min; document.querySelectorAll('#sk-min button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawSankey(); }));
+    document.querySelectorAll('#mx-ord button').forEach((b) => b.addEventListener('click', () => { CF.mxOrd = b.dataset.o; document.querySelectorAll('#mx-ord button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawMatrix(); }));
+    $('mx-q').addEventListener('input', () => { CF.mxQ = $('mx-q').value.trim(); CF.mxN = 50; drawMatrix(); });
+    $('mx-reg').addEventListener('change', () => { CF.mxReg = $('mx-reg').value; CF.mxN = 50; drawMatrix(); });
+    $('mx-more').addEventListener('click', () => { CF.mxN += 50; drawMatrix(); });
+    let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (CF.tab === 'sankey') drawSankey(); }, 200); });
+  }
+  // 흐름도: 단체마다 '직전 참여 사건 → 다음 참여 사건'만 1씩 센다
+  function skData() {
+    if (CF.sk) return CF.sk;
+    const ord = ORDI(), idx = {}, cnt = {}, flows = {};
+    ord.forEach((i, n) => { idx[i.key] = n; cnt[i.key] = orgsIn(i.key).length; });
+    Object.entries(orgIss()).forEach(([o, l]) => { for (let n = 1; n < l.length; n++) { const k = l[n - 1] + '>' + l[n]; (flows[k] ||= []).push(o); } });
+    return (CF.sk = { ord, idx, cnt, flows });
+  }
+  function drawSankey() {
+    const { ord, idx, cnt, flows } = skData(), N = ord.length, box = $('sk-wrap');
+    const Wc = Math.max(box.clientWidth || 900, N * 64), H = 520, pad = 30, bw = 12, colW = (Wc - pad * 2 - bw) / (N - 1);
+    const top = 40, maxH = 330, k = maxH / Math.max(...ord.map((i) => cnt[i.key])), cy = top + maxH / 2;
+    const X = (i) => pad + idx[i] * colW, bh = (ik) => Math.max(3, cnt[ik] * k);
+    const shown = Object.entries(flows).filter(([, l]) => l.length >= CF.min).map(([key, l]) => { const [a, b] = key.split('>'); return { a, b, l, key }; });
+    const outO = {}, inO = {};
+    shown.slice().sort((p, q) => idx[p.b] - idx[q.b]).forEach((f) => { f.y0 = cy - bh(f.a) / 2 + (outO[f.a] || 0); outO[f.a] = (outO[f.a] || 0) + f.l.length * k; });
+    shown.slice().sort((p, q) => idx[p.a] - idx[q.a]).forEach((f) => { f.y1 = cy - bh(f.b) / 2 + (inO[f.b] || 0); inO[f.b] = (inO[f.b] || 0) + f.l.length * k; });
+    const rib = (f) => { const w = f.l.length * k, x0 = X(f.a) + bw, x1 = X(f.b), m = (x0 + x1) / 2;
+      return `M${x0},${f.y0}C${m},${f.y0} ${m},${f.y1} ${x1},${f.y1}L${x1},${f.y1 + w}C${m},${f.y1 + w} ${m},${f.y0 + w} ${x0},${f.y0 + w}Z`; };
+    const lab = (i) => `${i.start} ${i.short}`;
+    let h = `<svg width="${Wc}" height="${H}" viewBox="0 0 ${Wc} ${H}" role="img" aria-label="사건 사이 단체 이동 흐름도">`;
+    h += shown.sort((p, q) => q.l.length - p.l.length).map((f) => `<path class="sk-rib" data-f="${esc(f.key)}" d="${rib(f)}" fill="var(--accent)" fill-opacity=".22"></path>`).join('');
+    h += ord.map((i) => { const x = X(i.key), y = cy - bh(i.key) / 2;
+      return `<rect x="${x}" y="${y}" width="${bw}" height="${bh(i.key)}" rx="2" fill="var(--strong)" fill-opacity=".85"><title>${esc(lab(i))} · 참여 단체 ${cnt[i.key].toLocaleString('ko-KR')}곳</title></rect>` +
+        `<text x="${x + bw / 2}" y="${y - 6}" text-anchor="middle" font-size="11" fill="var(--mute)">${cnt[i.key].toLocaleString('ko-KR')}</text>` +
+        `<text transform="translate(${x + bw / 2},${top + maxH + 16}) rotate(40)" font-size="12" fill="var(--text)">${esc(i.short)} <tspan fill="var(--mute)" font-size="11">${i.start}</tspan></text>`; }).join('');
+    h += '</svg>';
+    box.innerHTML = h;
+    let tip = document.querySelector('.sk-tip'); if (!tip) { tip = document.createElement('div'); tip.className = 'sk-tip'; tip.hidden = true; document.body.appendChild(tip); }
+    box.querySelectorAll('.sk-rib').forEach((p) => {
+      const [a, b] = p.dataset.f.split('>'), l = flows[p.dataset.f], txt = `${ISSUE[a].start} ${ISSUE[a].short} → ${ISSUE[b].start} ${ISSUE[b].short} · 이어서 참여 ${l.length.toLocaleString('ko-KR')}곳`;
+      p.addEventListener('mousemove', (e) => { tip.hidden = false; tip.textContent = txt; tip.style.left = Math.min(innerWidth - 300, e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
+      p.addEventListener('mouseleave', () => { tip.hidden = true; });
+      p.addEventListener('click', () => { box.querySelectorAll('.sk-rib.on').forEach((x) => x.classList.remove('on')); p.classList.add('on');
+        const L = $('sk-list'); L.hidden = false;
+        L.innerHTML = `<h4>${esc(txt)}</h4><ul class="olist">${l.slice().sort((x, y) => x.localeCompare(y, 'ko')).map((o) => `<li><button type="button" class="oi" data-o="${esc(o)}"><span class="od" aria-hidden="true">·</span><span class="on">${esc(o)}</span></button></li>`).join('')}</ul>`;
+        L.querySelectorAll('.oi').forEach((x) => x.addEventListener('click', () => openOrg(x.dataset.o, ISSUE[b])));
+        L.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+    });
+  }
+  // 참여 표: 사건 × 단체
+  function simOrder() {
+    const ord = ORDI(), sets = ord.map((i) => new Set(orgsIn(i.key)));
+    const jac = (a, b) => { let n = 0; a.forEach((x) => { if (b.has(x)) n++; }); return n / (a.size + b.size - n || 1); };
+    let cl = ord.map((i, n) => ({ ids: [n] }));
+    const sim = (p, q) => { let s = 0; p.ids.forEach((a) => q.ids.forEach((b) => { s += jac(sets[a], sets[b]); })); return s / (p.ids.length * q.ids.length); };
+    while (cl.length > 1) { let best = [-1, 0, 1]; for (let a = 0; a < cl.length; a++) for (let b = a + 1; b < cl.length; b++) { const v = sim(cl[a], cl[b]); if (v > best[0]) best = [v, a, b]; }
+      const [, a, b] = best, A = cl[a], B = cl[b];
+      // 이어 붙일 때 맞닿는 끝이 가장 비슷하도록 뒤집기
+      const opts = [[A.ids, B.ids], [A.ids, B.ids.slice().reverse()], [A.ids.slice().reverse(), B.ids], [A.ids.slice().reverse(), B.ids.slice().reverse()]];
+      const pick2 = opts.map((o) => [jac(sets[o[0][o[0].length - 1]], sets[o[1][0]]), o]).sort((x, y) => y[0] - x[0])[0][1];
+      cl = cl.filter((_, n) => n !== a && n !== b).concat({ ids: pick2[0].concat(pick2[1]) }); }
+    return cl[0].ids.map((n) => ord[n]);
+  }
+  function drawMatrix() {
+    const ord = CF.mxOrd === 'sim' ? simOrder() : ORDI(), oi = orgIss();
+    const all = Object.keys(oi).sort((a, b) => oi[b].length - oi[a].length || oi[b].filter((ik) => kindOf(b, ik) === 'd').length - oi[a].filter((ik) => kindOf(a, ik) === 'd').length || a.localeCompare(b, 'ko'));
+    if (!$('mx-reg').options.length) { const rc = {}; all.forEach((o) => { const r = regionOf(o); rc[r] = (rc[r] || 0) + 1; });
+      $('mx-reg').innerHTML = `<option value="">모든 지역</option>` + Object.keys(rc).sort((a, b) => (EXTRA.includes(a) - EXTRA.includes(b)) || rc[b] - rc[a]).map((r) => `<option value="${esc(r)}">${esc(r)} (${rc[r]})</option>`).join(''); }
+    const q = CF.mxQ.replace(/\s+/g, '');
+    const rows = all.filter((o) => (!q || o.replace(/\s+/g, '').includes(q)) && (!CF.mxReg || regionOf(o) === CF.mxReg));
+    const vis = rows.slice(0, CF.mxN);
+    let h = '<table class="mx"><thead><tr><th class="mo">단체 <small>참여 사건 수</small></th>' + ord.map((i) => `<th title="${esc(i.name)} · ${esc(i.period)}"><span class="vh">${esc(i.short)}</span><small>${String(i.start).slice(2)}</small></th>`).join('') + '</tr></thead><tbody>';
+    h += vis.map((o) => `<tr><td class="mo"><button type="button" data-o="${esc(o)}" title="${esc(o)}">${esc(o)}<small>${oi[o].length}</small></button></td>` + ord.map((i) => {
+      const kd = kindOf(o, i.key); if (!kd) return '<td class="c"></td>';
+      const tt = `${o} · ${i.short} · ${kd === 'd' ? `참여 ${nAll(o, i.key)}회 (${brk(o, i.key)})` : brk(o, i.key) || '명단 등재'}`;
+      return `<td class="c ${kd}"><button type="button" data-o="${esc(o)}" data-k="${i.key}" title="${esc(tt)}" aria-label="${esc(tt)}"></button></td>`; }).join('') + '</tr>').join('');
+    h += '</tbody></table>';
+    $('mx-wrap').innerHTML = rows.length ? h : '<p class="muted" style="padding:14px">조건에 맞는 단체가 없습니다.</p>';
+    $('mx-more').hidden = rows.length <= CF.mxN;
+    $('mx-cnt').textContent = `${vis.length.toLocaleString('ko-KR')} / ${rows.length.toLocaleString('ko-KR')}곳 표시`;
+    $('mx-wrap').querySelectorAll('td.mo button').forEach((b) => b.addEventListener('click', () => openOrg(b.dataset.o)));
+    $('mx-wrap').querySelectorAll('td.c button').forEach((b) => b.addEventListener('click', () => openOrgIssue(b.dataset.o, b.dataset.k)));
+  }
+  // 단체 프로필을 열고 특정 사건 기록으로 바로 이동
+  function openOrgIssue(o, ik) {
+    openOrg(o, ISSUE[ik]);
+    setTimeout(() => showRecIssue(ik), 60);
+  }
+  function showRecIssue(ik) {
+    M.rtab = 'rec'; M.recIssue = ik; drawRecords();
+    const R = $('rel-rec'); R.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const c = R.querySelector(`.oc[data-k="${ik}"]`); if (c) { c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }
+    R.querySelectorAll('.ev').forEach((e) => { e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); });
+  }
+  // ── 단체 프로필: 20년 활동 궤적 (2006~2026) ─────────────────
+  const YR = (s) => { const m = String(s || '').match(/(19|20)\d\d/); return m ? +m[0] : null; };
+  function orgMarks(o) {
+    const out = [];
+    (orgIss()[o] || []).forEach((ik) => {
+      const i = ISSUE[ik], kd = kindOf(o, ik); let y = null;
+      Object.keys(EV[o + '\u0000' + ik] || {}).forEach((d) => { const v = YR(d); if (v && (!y || v < y)) y = v; });
+      (UND[o + '\u0000' + ik] || []).concat(MEM[o + '\u0000' + ik] || []).forEach((r) => { const v = YR(r.date); if (v && (!y || v < y)) y = v; });
+      out.push({ y: y || i.start, ik, kd, label: i.short, tip: `${y || i.start} · ${i.short} · ${kd === 'd' ? '직접 활동' : '연대체 명단·기증 등재'}` });
+    });
+    return out;
+  }
+  function trajHtml(o) {
+    const ms = orgMarks(o), p = profileOf(o), hist = [];
+    if (p) { if (p.founded_date) hist.push({ y: YR(p.founded_date), t: `${p.founded_date} 설립` }); (p.history || []).forEach((e) => { const y = YR(e.date); if (y) hist.push({ y, t: `${e.date} ${e.event}` }); }); if (p.dissolved_date) hist.push({ y: YR(p.dissolved_date), t: `${p.dissolved_date} 해산` }); }
+    const rel = [];
+    (LINT[o] || []).forEach((e) => rel.push({ n: e.f, kind: '전신', y: YR(e.when) }));
+    (LINF[o] || []).forEach((e) => rel.push({ n: e.t, kind: '후신', y: YR(e.when) }));
+    if (!ms.length && !hist.length && !rel.length) return '';
+    const W = 640, L = 22, R = 618, x = (y) => L + (Math.max(2006, Math.min(2026, y)) - 2006) / 20 * (R - L);
+    const lane0 = 34, relLane = 92, H = rel.length ? 118 + rel.length * 4 : 84;
+    const stack = {};
+    const mk = ms.sort((a, b) => a.y - b.y).map((m) => { const n = (stack[m.y] = (stack[m.y] || 0) + 1) - 1; return { ...m, cx: x(m.y), cy: lane0 - n * 11 + 14 }; });
+    let g = `<line x1="${L}" y1="${lane0 + 22}" x2="${R}" y2="${lane0 + 22}" stroke="var(--line)"/>`;
+    for (let y = 2006; y <= 2026; y += 2) g += `<line x1="${x(y)}" y1="${lane0 + 19}" x2="${x(y)}" y2="${lane0 + 25}" stroke="var(--line)"/>` + (y % 4 === 2 ? `<text x="${x(y)}" y="${lane0 + 38}" font-size="12" text-anchor="middle" fill="var(--mute)">${y}</text>` : '');
+    if (mk.length > 1) g += `<polyline class="trj-path" points="${mk.map((m) => `${m.cx},${m.cy}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-opacity=".45" stroke-width="1.2"/>`;
+    hist.filter((h) => h.y).forEach((h) => { const hx = x(h.y), cy = lane0 + 22; g += `<path class="mk trh" d="M${hx},${cy - 5}L${hx + 5},${cy}L${hx},${cy + 5}L${hx - 5},${cy}Z" fill="var(--mute)" data-y="${h.y}"><title>${esc(h.t)}${h.y < 2006 ? ' (2006년 이전 · 왼쪽 끝에 표시)' : ''}</title></path>`; });
+    mk.forEach((m) => { g += `<circle class="mk trm" cx="${m.cx}" cy="${m.cy}" r="4.5" data-k="${m.ik}" data-y="${m.y}" fill="${m.kd === 'd' ? 'var(--accent)' : 'var(--panel)'}" stroke="var(--accent)" stroke-width="1.5"><title>${esc(m.tip)} · 누르면 아래 기록으로 이동</title></circle>`; });
+    rel.forEach((r, n) => { const rm = orgMarks(r.n), ys = rm.map((m) => m.y).concat(r.y ? [r.y] : []), yy = relLane + n * 14;
+      if (!ys.length) return; const a = x(Math.min(...ys)), b = x(Math.max(...ys));
+      g += `<g class="mk trl" data-n="${esc(r.n)}" opacity=".55"><line x1="${a}" y1="${yy}" x2="${Math.max(b, a + 4)}" y2="${yy}" stroke="var(--mute)" stroke-dasharray="3 3"/>` +
+        rm.map((m) => `<circle cx="${x(m.y)}" cy="${yy}" r="3" fill="${m.kd === 'd' ? 'var(--mute)' : 'none'}" stroke="var(--mute)"/>`).join('') +
+        `<text x="${Math.min(R - 4, b + 8)}" y="${yy + 4}" font-size="12" fill="var(--mute)" text-anchor="${b > R - 120 ? 'end' : 'start'}">${r.kind} · ${esc(r.n)}</text><title>${r.kind} ${esc(r.n)} · 누르면 그 단체 프로필로 이동</title></g>`; });
+    g += `<line class="trj-head" x1="${L}" y1="6" x2="${L}" y2="${lane0 + 26}" stroke="var(--strong)" stroke-width="1.5" opacity="0"/>`;
+    return `<div class="trj"><div class="trj-h"><b>20년 활동 궤적 <span class="muted" style="font-weight:400">2006~2026</span></b><span><button type="button" class="btn sm" data-trp="1" style="min-height:30px;padding:2px 10px">▶ 궤적 재생</button> <button type="button" class="lk" data-trf="1" style="font-size:12px">연대체 흐름에서 보기</button></span></div>` +
+      `<div class="trj-k">● 직접 활동 · ○ 연대체 명단·기증 등재 · ◆ 조직 연혁</div>` +
+      `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o)}의 2006~2026년 활동 궤적">${g}</svg>` +
+      (rel.length ? '<p class="trj-n">전신·후신 기록은 참고용 점선이며 이 단체 횟수에 합산하지 않습니다.</p>' : '') + '</div>';
+  }
+  function bindTraj(P, o) {
+    const sv = P.querySelector('.trj svg'); if (!sv) return;
+    sv.querySelectorAll('.trm').forEach((c) => c.addEventListener('click', () => showRecIssue(c.dataset.k)));
+    sv.querySelectorAll('.trl').forEach((g) => g.addEventListener('click', () => openOrg(g.dataset.n, M.issue)));
+    const fb = P.querySelector('[data-trf]'); if (fb) fb.addEventListener('click', () => { closeRel(); cfTab('anim'); $('cf-sec').scrollIntoView({ behavior: 'smooth', block: 'start' }); if (window.OT_flowFocus) window.OT_flowFocus(o); });
+    const pb = P.querySelector('[data-trp]'); if (!pb) return;
+    pb.addEventListener('click', () => {
+      const marks = [...sv.querySelectorAll('.trm,.trh')], head = sv.querySelector('.trj-head'), path = sv.querySelector('.trj-path');
+      const L = 22, R = 618, t0 = performance.now(), D2 = REDUCED ? 1 : 2500;
+      marks.forEach((m) => { m.style.opacity = '.15'; });
+      let len = 0; if (path) { len = path.getTotalLength(); path.style.strokeDasharray = len; path.style.strokeDashoffset = len; }
+      head.setAttribute('opacity', '.8');
+      const tick = (now) => { const u = Math.min(1, (now - t0) / D2), hx = L + u * (R - L), y = 2006 + u * 20;
+        head.setAttribute('x1', hx); head.setAttribute('x2', hx);
+        marks.forEach((m) => { if (+m.dataset.y <= y || (+m.dataset.y < 2006)) m.style.opacity = '1'; });
+        if (path) { const pts = path.getAttribute('points').split(' ').map((p) => +p.split(',')[0]); const last = pts.filter((px) => px <= hx).length;
+          path.style.strokeDashoffset = last >= pts.length ? 0 : len * (1 - Math.max(0, last - 1) / Math.max(1, pts.length - 1)); }
+        if (u < 1) requestAnimationFrame(tick); else { head.setAttribute('opacity', '0'); marks.forEach((m) => { m.style.opacity = ''; }); if (path) path.style.strokeDashoffset = 0; } };
+      requestAnimationFrame(tick);
+    });
   }
 
   function render() {
@@ -801,10 +972,12 @@
       const rg = regionOf(o), ov = REGOV[o];
       h += `<div class="relrow"><span class="muted">지역 ·</span> ${esc(rg)} <span class="muted" style="font-size:12px">(${ov ? '소재지 조사 결과' : rg === UNK ? '소재지 미확인' : '단체명의 지명으로 분류'})</span>${ov && ov[1] ? ` ${ext(ov[1], '근거')}` : ''}</div>`;
     }
+    h += trajHtml(o);
     h += profileOf(o) ? profileInfoHtml(o) : '<p class="muted" style="font-size:13px;margin:12px 0 0">아직 등록된 프로필 정보가 없습니다. 아래 단체 기록에서 활동을 확인할 수 있습니다.</p>';
     h += linkageHtml(o);
     P.innerHTML = h;
-    P.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => selectNode(b.dataset.n)));
+    P.querySelectorAll('[data-n]:not(.trl)').forEach((b) => b.addEventListener('click', () => selectNode(b.dataset.n)));
+    bindTraj(P, o);
     bindProfile(P, drawPanel, (n) => { if (n === M.root || subtree(M.root).includes(n)) selectNode(n); else openOrg(n, M.issue); }, () => {});
     P.scrollTop = 0;
     drawRecords();
