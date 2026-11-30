@@ -15,21 +15,39 @@
   const col = {};
   const readColors = () => { const s = getComputedStyle(document.body); ['--accent', '--mute', '--text', '--line', '--panel', '--strong'].forEach((k) => { col[k] = s.getPropertyValue(k).trim() || '#ccc'; }); col.b = '#7fa7d9'; };
   const X = (y) => NOW + (y - t) * YW;           // 연도 → 화면 x
-  let home = [], appear = [], C = [], inst = new Map(), memberOf = [];
+  let home = [], appear = [], C = [], inst = new Map(), memberOf = [], cols = [], dot = 2.2;
+  const YA = 2006, YB = 2026;
 
   function layout() {
     const box = cv.parentElement.getBoundingClientRect();
-    DPR = window.devicePixelRatio || 1; W = box.width; H = W < 640 ? 620 : 560;
+    DPR = window.devicePixelRatio || 1; W = box.width; H = W < 640 ? 640 : 590;
     cv.width = W * DPR; cv.height = H * DPR; cv.style.height = H + 'px'; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     const mob = W < 640;
     YW = W / (mob ? 3.2 : 5.2); NOW = W * (mob ? 0.66 : 0.72);
-    const bandH = mob ? 210 : 150; bandY = H - bandH - 8; topH = bandY - 14;
-    // 단체 영역: 최상위 조직 순서대로 세로 줄을 채운다 → 같은 계열이 붙어서 보임
-    const n = D.orgs.length, area = (W - 16) * bandH, gap = Math.max(3.2, Math.sqrt(area / n) * 0.98);
-    const rows = Math.max(1, Math.floor(bandH / gap));
-    home = D.orgs.map((o, i) => [8 + Math.floor(i / rows) * gap + gap / 2, bandY + (i % rows) * gap + gap / 2]);
-    // 연대체 원: 반지름 ∝ √참여 단체 수, 발족 연도 근처에 겹치지 않게 배치(연도 좌표 기준, 세계 좌표)
-    const S = mob ? 2.5 : 3.0;
+    const bandH = mob ? 230 : 175; bandY = H - bandH - 8; topH = bandY - 14;
+    // 단체 영역: 처음 기록된 해별 칸(모든 연도가 항상 보임). 칸 안에서는 같은 최상위 조직끼리 이웃
+    const yc = (y) => Math.max(YA, Math.min(YB, y)), cnt = {};
+    for (let y = YA; y <= YB; y++) cnt[y] = [];
+    D.orgs.forEach((o, k) => cnt[yc(appear[k])].push(k));
+    const MINW = mob ? 6 : 10, AW = W - 16;
+    let gap = 6;
+    for (; gap > 1.6; gap -= 0.05) {
+      const rows = Math.max(1, Math.floor((bandH - 16) / gap));
+      const need = Object.values(cnt).reduce((a, l) => a + (l.length ? Math.ceil(l.length / rows) * gap + 4 : MINW), 0);
+      if (need <= AW) break;
+    }
+    const rows = Math.max(1, Math.floor((bandH - 16) / gap));
+    const used = Object.values(cnt).reduce((a, l) => a + (l.length ? Math.ceil(l.length / rows) * gap + 4 : MINW), 0);
+    const extra = (AW - used) / (YB - YA + 1);
+    let x = 8; home = new Array(D.orgs.length); cols = [];
+    for (let y = YA; y <= YB; y++) {
+      const l = cnt[y], w = (l.length ? Math.ceil(l.length / rows) * gap + 4 : MINW) + extra;
+      const x0 = x + (w - Math.ceil(l.length / rows) * gap) / 2;
+      l.forEach((k, n) => { home[k] = [x0 + Math.floor(n / rows) * gap + gap / 2, bandY + 14 + (n % rows) * gap + gap / 2]; });
+      cols.push([y, x, w, l.length]); x += w;
+    }
+    dot = Math.max(1.4, Math.min(2.4, gap * 0.62));
+    const S = mob ? 2.5 : 3.0;  // 연대체 원 안 점 간격
     // 큰 연대체부터 발족 연도 자리에 놓고, 겹치면 위아래 → 오른쪽 순으로 비켜 놓는다(이름표 자리 포함)
     C.forEach((c) => { c.r = S * Math.sqrt(c.m.length) + 8; });
     C.forEach((c) => { c.wx = null; });
@@ -52,40 +70,37 @@
   }
   const cx = (c) => NOW + c.wx - t * YW;
   const active = (c) => t >= c.s && t < c.e;
-  function want(i) {  // 단체 i가 지금 있어야 할 자리들
+  function want(i) {  // 단체 i가 지금 있어야 할 자리들: 단체 영역의 제자리(항상) + 활동 중인 연대체(복제)
     if (t < appear[i]) return [];
-    const a = memberOf[i].filter((k) => active(C[k[0]])).map((k) => 'c' + k[0] + ':' + k[1]);
-    return a.length ? a : ['h'];
+    return ['h'].concat(memberOf[i].filter((k) => active(C[k[0]])).map((k) => 'c' + k[0] + ':' + k[1]));
   }
   function target(key, i) {
     if (key === 'h') return home[i];
     const [ci, si] = key.slice(1).split(':').map(Number), c = C[ci], g = Math.min(1, (t - c.s) / 0.25);
     const s = c.slots[si]; return [cx(c) + s[0] * g, c.y + s[1] * g];
   }
+  const ease = (u) => (u >= 1 ? 1 : 1 - Math.pow(1 - u, 3));
+  const DUR = 0.9;  // 이동 시간(초)
   function step(dt) {
-    const k = REDUCED ? 1 : 1 - Math.pow(0.0025, dt);
     for (let i = 0; i < D.orgs.length; i++) {
       const w = want(i); let arr = inst.get(i);
       if (!w.length) { if (arr) inst.delete(i); continue; }
-      if (!arr) { arr = [{ k: w[0] === 'h' ? 'h' : w[0], x: home[i][0], y: home[i][1], a: 0, leave: false, settled: false }]; inst.set(i, arr); }
-      // 새로 들어갈 자리: 지금 있는 점에서 복제되어 출발
-      w.forEach((key) => { if (!arr.some((p) => p.k === key && !p.leave)) { const f = arr.find((p) => !p.leave) || arr[0]; arr.push({ k: key, x: f.x, y: f.y, a: f.a, leave: false, settled: false }); } });
-      arr.forEach((p) => { if (!p.leave && !w.includes(p.k)) { p.leave = true; p.settled = false; } });
-      const keep = arr.find((p) => !p.leave);
+      if (!arr) { const h = home[i]; arr = [{ k: w[0], fx: h[0], fy: h[1], u: w[0] === 'h' ? 1 : 0, a: 0, leave: false }]; inst.set(i, arr); }
+      // 새로 들어갈 자리: 지금 보이는 점 위치에서 복제되어 출발
+      w.forEach((key) => { if (!arr.some((p) => p.k === key && !p.leave)) { const f = arr.find((p) => p.k === 'h' && !p.leave) || arr[0]; arr.push({ k: key, fx: f.x ?? f.fx, fy: f.y ?? f.fy, u: 0, a: f.a, leave: false }); } });
+      arr.forEach((p) => { if (!p.leave && !w.includes(p.k)) { p.leave = true; p.fx = p.x ?? p.fx; p.fy = p.y ?? p.fy; p.u = 0; } });
+      const keep = arr.find((p) => p.k === 'h' && !p.leave) || arr.find((p) => !p.leave);
       for (const p of arr) {
-        const tg = p.leave ? target(keep.k, i) : target(p.k, i);
-        if (p.settled) { p.x = tg[0]; p.y = tg[1]; }
-        else {
-          p.x += (tg[0] - p.x) * k; p.y += (tg[1] - p.y) * k;
-          const dist = Math.abs(tg[0] - p.x) + Math.abs(tg[1] - p.y);
-          if (!p.leave && dist < 0.8) p.settled = true;
-          if (p.leave && dist < 6) p.a -= dt * 6;   // 합쳐지는 순간 사라짐
-        }
-        if (!p.leave) p.a = Math.min(1, p.a + dt * 3);
+        p.u = REDUCED ? 1 : Math.min(1, p.u + dt / DUR);
+        const tg = p.leave ? target(keep.k, i) : target(p.k, i), e = ease(p.u);
+        p.x = p.fx + (tg[0] - p.fx) * e; p.y = p.fy + (tg[1] - p.fy) * e;   // 목표가 움직여도 도착하면 정확히 겹침
+        p.a = p.leave ? (p.u >= 1 ? 0 : p.a) : Math.min(1, p.a + dt * 3);
       }
-      inst.set(i, arr.filter((p) => !(p.leave && (p.a <= 0 || REDUCED))));
+      inst.set(i, arr.filter((p) => !(p.leave && p.a <= 0)));
     }
   }
+  // 누적 출현 사건 수 → 밝기(1회: 흐림, 많을수록 밝음)
+  const seen = (i) => { const l = D.orgs[i][4] || []; let n = 0; for (const y of l) if (y <= t) n++; return n; };
   function draw() {
     ctx.clearRect(0, 0, W, H);
     // 연도 눈금
@@ -116,13 +131,19 @@
     const hi = hover != null ? hover : -1;
     inst.forEach((arr, i) => arr.forEach((p) => {
       if (p.k === 'h' && !p.leave) nHome++; else if (!p.leave) nIn++;
-      ctx.globalAlpha = p.a * (p.k === 'h' && !p.leave ? 0.55 : 0.95);
-      ctx.fillStyle = i === hi ? col['--strong'] : p.k === 'h' && !p.leave ? col['--mute'] : (D.orgs[i][3] === 'b' ? col.b : col['--accent']);
-      const s = i === hi ? 4 : 2.2; ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
+      const n = seen(i), atHome = p.k === 'h' && !p.leave;
+      ctx.globalAlpha = p.a * (atHome ? [0.28, 0.28, 0.55, 0.8, 1][Math.min(4, n)] : 0.95);
+      ctx.fillStyle = i === hi ? col['--strong'] : atHome ? (n >= 4 ? col['--strong'] : n >= 2 ? col['--accent'] : col['--mute']) : (D.orgs[i][3] === 'b' ? col.b : col['--accent']);
+      const s = i === hi ? dot + 2 : atHome ? dot : 2.2; ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
     }));
     ctx.globalAlpha = 1;
     ctx.fillStyle = col['--mute']; ctx.textAlign = 'left'; ctx.font = '12px system-ui, sans-serif';
-    ctx.fillText('단체 영역 · 처음 기록된 해에 나타남 · 같은 최상위 조직끼리 이웃', 8, bandY - 4);
+    ctx.fillText(W < 640 ? '단체 영역 · 처음 기록된 해별 · 자주 나올수록 밝음' : '단체 영역 · 처음 기록된 해별로 쌓임 · 여러 사건에 나타날수록 밝아짐', 8, bandY - 4);
+    ctx.textAlign = 'center'; ctx.font = '10px system-ui, sans-serif';
+    cols.forEach(([y, x0, w, n]) => { const cur = Math.floor(t) === y;
+      if (cur) { ctx.fillStyle = col['--accent']; ctx.globalAlpha = 0.08; ctx.fillRect(x0, bandY + 2, w, H - bandY - 4); ctx.globalAlpha = 1; }
+      if (w >= 22 || cur) { ctx.fillStyle = cur ? col['--accent'] : col['--mute']; ctx.fillText((y === YA ? '~' : '') + String(y).slice(2), x0 + w / 2, bandY + 11); } });
+    ctx.textAlign = 'left';
     $('cf-year').textContent = Math.floor(t) + '년';
     $('cf-stat').textContent = `기록에 나타난 단체 ${inst.size.toLocaleString('ko-KR')}곳 · 지금 연대체 안 ${nIn.toLocaleString('ko-KR')}곳(여러 연대체에 있으면 각각 셈)`;
     if (hover != null) { const p = (inst.get(hover) || [])[0]; if (p) { const o = D.orgs[hover], r = D.roots[o[2]];
