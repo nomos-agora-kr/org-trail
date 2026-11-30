@@ -752,6 +752,7 @@
     document.querySelectorAll('#group-seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.g === st.group)));
     const flat = orgsIn(issue.key);
     $('issue-comp').innerHTML = flat.length ? compLine(issue.key) : '';
+    if (st.sec === 'b') $('issue-comp').innerHTML = '<span>진보 진영 이슈에 나온 단체 중 이 사건 참여가 확인된 단체만 표시합니다.</span>' + (flat.length ? '<br>' + compLine(issue.key) : '');
     const geo = st.group === 'region', lst = st.group === 'all';
     $('field').hidden = geo || lst; $('geo-field').hidden = !geo; $('list-view').hidden = !lst;
     if (lst) {
@@ -794,7 +795,7 @@
     // 가운데점 + 단체명 목록, 3~4열. 펼칠 때 위에서부터 차례로 출력
     $('others').innerHTML = rest.map((o) => `<li><button type="button" class="oi" data-o="${esc(o.name)}" aria-pressed="${o.name === st.org}"><span class="od" aria-hidden="true">·</span><span class="on">${esc(o.name)}</span><span class="oc2">${o.n ? o.n + '회' : ''}${o.rel ? ` +${o.rel}` : ''}</span></button></li>`).join('');
     $('others').querySelectorAll('.oi').forEach((b) => b.addEventListener('click', () => pick(b.dataset.o, issue)));
-    if (!items.length) { $('field').innerHTML = '<div class="empty">아직 수집된 직접 활동 기록이 없습니다.</div>'; if (!st.org || !inSection(st.org)) st.org = mems[0] || st.org; return; }
+    if (!items.length) { $('field').innerHTML = st.sec === 'b' ? '<div class="empty">이 탭은 진보 진영 이슈에 나온 단체가 보수 진영에서 제기된 이슈에도 참여했는지를 보여줍니다.<br>아직 그런 참여가 확인된 단체가 없습니다.</div>' : '<div class="empty">아직 수집된 직접 활동 기록이 없습니다.</div>'; if (!st.org || !inSection(st.org)) st.org = mems[0] || st.org; return; }
     const H = mobile() ? 1000 : 520;
     $('field').style.aspectRatio = `1000/${H}`;
     const placed = layout(shown, hash(issue.key + st.group), H);
