@@ -375,7 +375,7 @@
     const mem = Object.values(MEM).length;
     $('stats').innerHTML = [['사건', D.issues.length], ['단체', orgs.size], ['직접 활동', total], ['연대체 가입', mem], ['출처', Object.keys(D.sources).length]]
       .map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
-    $('foot-note').textContent = D.note || '';
+
   }
 
   function renderTabs() {
