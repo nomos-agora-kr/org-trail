@@ -483,12 +483,12 @@
   }
 
   // 단체명 줄바꿈 후보: 지역·수식어 뒤, 조직 단위 앞 (그 외 글자 중간에서는 끊지 않음)
-  const PRE = ['국가보안법','전국','한국','서울','부산','대구','인천','광주','대전','울산','세종','경기','강원','충북','충남','전북','전남','경북','경남','제주','광전','대경','부경','중부','남부','북부','서부','동부','민주화','민주','민족','자주','통일','평화','진보','참교육','노후','청년','여성','건강권','6·15','4·16','5·18','남북'];
-  const SUF = ['기념사업회','계승사업회','사업회','연구소','연구회','연구원','연합회','총연합','총연맹','연맹','연합','연대','위원회','협의회','운동본부','본부','운동','공동행동','국민행동','비상행동','부산행동','행동','노동조합','노조','센터','단체','모임','동지회','여성회','농민회','시민회의','회의','네트워크','협회','재단','유니온','동아리','언론','역사문화','교류','희망','실현','보건의료','추모','시민','국민','변호사','교사','학부모회'];
+  const PRE = ['국가보안법','전국','한국','서울','부산','대구','인천','광주','대전','울산','세종','경기','강원','충북','충남','전북','전남','경북','경남','제주','광전','대경','부경','중부','남부','북부','서부','동부','민주화','민주','민족','자주','통일','평화','진보','참교육','노후','청년','여성','건강권','6·15','4·16','5·18','남북','동성애','차별금지법','기독교','여의도','박근혜','윤석열','이명박','문재인'];
+  const SUF = ['기념사업회','계승사업회','반대','교회','감리회','총연합회','정권','퇴진','즉각','사업회','연구소','연구회','연구원','연합회','총연합','총연맹','연맹','연합','연대','위원회','협의회','운동본부','본부','운동','공동행동','국민행동','비상행동','부산행동','행동','노동조합','노조','센터','단체','모임','동지회','여성회','농민회','시민회의','회의','네트워크','협회','재단','유니온','동아리','언론','역사문화','교류','희망','실현','보건의료','추모','시민','국민','변호사','교사','학부모회'];
   const esr = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const RE_PRE = new RegExp('(' + PRE.sort((a, b) => b.length - a.length).map(esr).join('|') + ')', 'g');
   const RE_SUF = new RegExp('(' + SUF.sort((a, b) => b.length - a.length).map(esr).join('|') + ')', 'g');
-  const RE_WI = /(을|를)?위한/g;
+  const RE_WI = /(을|를)?위한|(?<=[가-힣]{2})(을|를|며|하는|에서)(?=[가-힣]{2})/g;
   const softBreak = (name) => name.split(' ').map((w) => {
     if (w.length <= 4) return w;
     const cut = new Set();
@@ -506,6 +506,23 @@
     return out + w.slice(last);
   }).join(' ');
 
+  // 원 안에 이름이 다 들어가도록 글자 크기를 줄이고, 그래도 넘치면 줄 수를 제한(전체 이름은 말풍선에)
+  function fitLabels(root) {
+    requestAnimationFrame(() => root.querySelectorAll('.bub .bl').forEach((bl) => {
+      const b = bl.parentElement; let fs = parseFloat(getComputedStyle(b).fontSize), n = 0;
+      const over = () => bl.scrollHeight > bl.clientHeight + 1 || bl.scrollWidth > bl.clientWidth + 1;
+      const MIN = mobile() ? 8.5 : 10;
+      while (over() && fs > MIN && n++ < 16) { fs *= 0.92; b.style.fontSize = fs + 'px'; }  // 먼저 글자를 줄이고
+      if (over() && mobile()) {  // 휴대폰: 횟수 줄을 빼고 이름만 → 그래도 안 되면 횟수만 (누르면 이름)
+        const t = bl.textContent.split('\n'), cnt = t.length > 1 ? t.pop() : '';
+        bl.textContent = t.join('\n');
+        if (over() || b.classList.contains('subonly')) bl.textContent = b.classList.contains('subonly') ? '' : cnt;
+        return;
+      }
+      if (over()) bl.classList.add('any');   // 그래도 안 되면 단어 중간 줄바꿈 허용
+      if (over()) bl.classList.add('clip');  // 마지막으로 3줄까지만 (전체 이름은 말풍선)
+    }));
+  }
   function renderField(issue) {
     $('issue-over').textContent = `${SECTIONS[st.sec].title} · ${issue.period}`;
     $('issue-name').textContent = issue.name;
@@ -571,9 +588,10 @@
       const title = `${p.name} · ${p.n ? '참여 ' + p.n + '회 (' + brk(p.name, issue.key) + ')' : '단체 자체 참여 기록 없음'}${subTxt ? ' · ' + subTxt : ''}${p.kids ? ` · 이 사건 관련 하위·가맹 ${p.rel}곳 / 전체 등록 ${subtree(p.name).length}곳 · 누르면 관계도` : ''}`;
       const cls = 'bub' + (p.sub && grouped && (p.d || p.a) ? ' subonly' : '');
       const on = grouped ? rootOf(st.org || '') === p.name : p.name === st.org;
-      return `<button type="button" class="${cls}${anim ? ' enter' : ''}" data-o="${esc(p.name)}" aria-pressed="${on}" title="${esc(title)}" aria-label="${esc(title)}" style="${anim ? `--d:${Math.round(rank[idx] * step)}ms;` : ''}left:${((p.x - p.r) / W * 100).toFixed(2)}%;top:${((p.y - p.r) / H * 100).toFixed(2)}%;width:${(d / W * 100).toFixed(2)}%;height:${(d / H * 100).toFixed(2)}%;font-size:${fs}cqw">${esc(label)}${grouped && p.kids ? (p.rel ? `<span class="kid" aria-hidden="true">+${p.rel}</span>` : `<span class="kid all" aria-hidden="true">+${subtree(p.name).length}</span>`) : ''}${grouped && p.sub && subTxt && !label ? `<span class="sublab" aria-hidden="true">${esc(p.name.length > 11 ? p.name.slice(0, 10) + '…' : p.name)}<br>${esc(subTxt)}</span>` : ''}</button>`;
+      return `<button type="button" class="${cls}${anim ? ' enter' : ''}" data-o="${esc(p.name)}" aria-pressed="${on}" title="${esc(title)}" aria-label="${esc(title)}" style="${anim ? `--d:${Math.round(rank[idx] * step)}ms;` : ''}left:${((p.x - p.r) / W * 100).toFixed(2)}%;top:${((p.y - p.r) / H * 100).toFixed(2)}%;width:${(d / W * 100).toFixed(2)}%;height:${(d / H * 100).toFixed(2)}%;font-size:${fs}cqw"><span class="bl">${esc(label)}</span>${grouped && p.kids ? (p.rel ? `<span class="kid" aria-hidden="true">+${p.rel}</span>` : `<span class="kid all" aria-hidden="true">+${subtree(p.name).length}</span>`) : ''}${grouped && p.sub && subTxt && !label ? `<span class="sublab" aria-hidden="true">${esc(p.name.length > 11 ? p.name.slice(0, 10) + '…' : p.name)}<br>${esc(subTxt)}</span>` : ''}</button>`;
     }).join('');
     $('field').querySelectorAll('.bub').forEach((b) => b.addEventListener('click', () => pick(b.dataset.o, issue)));
+    fitLabels($('field'));
   }
 
   // 원·칩·목록을 누르면 그 단체 팝업
